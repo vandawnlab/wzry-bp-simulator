@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>王者荣耀模拟 BP 平台 · 2026 KPL &amp; 巅峰赛</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 20% 0%, rgba(212, 175, 55, 0.12), transparent 40%),
+                  radial-gradient(circle at 80% 0%, rgba(59, 130, 246, 0.12), transparent 42%),
+                  #060a15;
+      color: #e2e8f0;
+    }
+    .hok-panel {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(9, 14, 28, 0.96));
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      box-shadow: inset 0 1px 0 rgba(251, 191, 36, 0.12), 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    .hok-gold-text {
+      background: linear-gradient(90deg, #fde68a, #f59e0b, #fbbf24);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-grid-scroll::-webkit-scrollbar,
+    .log-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .hero-grid-scroll::-webkit-scrollbar-thumb,
+    .log-scroll::-webkit-scrollbar-thumb {
+      background: rgba(212, 175, 55, 0.35);
+      border-radius: 9999px;
+    }
+
+    /* 王者风动效 */
+    @keyframes pulseBlue {
+      0%, 100% { box-shadow: 0 0 0 2px #3b82f6, 0 0 12px rgba(59, 130, 246, 0.45); }
+      50% { box-shadow: 0 0 0 2px #60a5fa, 0 0 24px rgba(96, 165, 250, 0.85); }
+    }
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: 0 0 0 2px #ef4444, 0 0 12px rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 2px #f87171, 0 0 24px rgba(248, 113, 113, 0.85); }
+    }
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 2px #eab308, 0 0 14px rgba(234, 179, 8, 0.5); }
+      50% { box-shadow: 0 0 0 2px #fde047, 0 0 26px rgba(253, 224, 71, 0.9); }
+    }
+    @keyframes banStamp {
+      0% { transform: scale(1.35) rotate(-8deg); opacity: 0; }
+      70% { transform: scale(0.95) rotate(0deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    @keyframes pickSlideIn {
+      0% { transform: translateY(10px) scale(0.97); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    @keyframes popGrade {
+      0% { transform: scale(0.6); opacity: 0; }
+      70% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .slot-active-blue { animation: pulseBlue 1.6s infinite ease-in-out; }
+    .slot-active-red { animation: pulseRed 1.6s infinite ease-in-out; }
+    .slot-active-gold { animation: pulseGold 1.4s infinite ease-in-out; }
+    .anim-ban { animation: banStamp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .anim-pick { animation: pickSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .anim-grade { animation: popGrade 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 顶部玄金控制栏 -->
+  <header class="border-b border-amber-500/25 bg-slate-950/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300 via-amber-500 to-orange-600 flex items-center justify-center font-black text-slate-950 text-sm shadow-lg shadow-amber-500/20 border border-amber-200/60">
+          王者
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold hok-gold-text leading-tight tracking-wide">王者荣耀模拟 BP 平台</h1>
+          <p class="text-[11px] text-slate-400">玄金殿堂版 · 2026 KPL 数据驱动 · 智能变阵与赛后评分</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <select id="modeSelect" class="bg-slate-900 border border-amber-500/30 text-xs rounded-lg px-2 py-1.5 text-slate-200 focus:outline-none focus:border-amber-400">
+          <option value="KPL_BO7">KPL 全局 BP (BO7 含巅峰对决)</option>
+          <option value="KPL_BO5">KPL 常规赛全局 BP (BO5)</option>
+          <option value="RANKED_10BAN">排位 / 巅峰赛 (10Ban盲禁)</option>
+        </select>
+
+        <select id="sideSelect" class="bg-slate-900 border border-amber-500/30 text-xs rounded-lg px-2 py-1.5 text-slate-200 focus:outline-none focus:border-amber-400">
+          <option value="blue">执蓝方（先Ban先Pick）</option>
+          <option value="red">执红方（后手Counter）</option>
+        </select>
+
+        <select id="aiStyleSelect" class="bg-slate-900 border border-amber-500/30 text-xs rounded-lg px-2 py-1.5 text-slate-200 focus:outline-none focus:border-amber-400">
+          <option value="coach">AI: KPL教练流(会变阵)</option>
+          <option value="solo">AI: 路人王流</option>
+        </select>
+
+        <button id="toggleCoachAssistBtn" type="button" class="bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200 transition">
+          教练推荐: 关
+        </button>
+
+        <button id="toggleTimerBtn" type="button" class="bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200 transition">
+          倒计时: 关
+        </button>
+
+        <button id="openEditorBtn" type="button" class="bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200 transition">
+          数据编辑
+        </button>
+
+        <label class="cursor-pointer bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200 transition">
+          导入JSON
+          <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+
+        <button id="nextGameBtn" type="button" class="hidden bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-bold text-xs rounded-lg px-3 py-1.5 shadow transition">
+          进入下一局
+        </button>
+        <button id="resetMatchBtn" type="button" class="bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200 transition">
+          重置系列赛
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 全局提示 Toast -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 border border-amber-400/70 text-amber-100 text-sm px-4 py-2.5 rounded-xl shadow-2xl"></div>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 flex flex-col gap-4">
+
+    <!-- 实时胜率预测条 & 当前行动状态 -->
+    <section class="hok-panel rounded-2xl p-3 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2">
+          <span id="gameBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">第 1 局</span>
+          <span id="poolBadge" class="text-xs text-slate-400">英雄池：133 位</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="countdownBadge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">30s</span>
+          <div id="turnBanner" class="text-xs sm:text-sm font-bold px-3.5 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">
+            等待开始...
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="w-24 text-left">
+          <div class="text-xs text-blue-400 font-semibold" id="blueLabel">蓝方（玩家）</div>
+          <div class="text-xl sm:text-2xl font-black text-blue-300" id="blueWinPct">50.0%</div>
+        </div>
+        <div class="flex-1 h-4 bg-slate-900 rounded-full overflow-hidden flex border border-amber-500/30 shadow-inner">
+          <div id="winBarBlue" class="h-full bg-gradient-to-r from-blue-700 via-blue-500 to-cyan-400 transition-all duration-500" style="width: 50%"></div>
+          <div id="winBarRed" class="h-full bg-gradient-to-r from-orange-500 via-rose-500 to-red-700 transition-all duration-500" style="width: 50%"></div>
+        </div>
+        <div class="w-24 text-right">
+          <div class="text-xs text-rose-400 font-semibold" id="redLabel">红方（AI）</div>
+          <div class="text-xl sm:text-2xl font-black text-rose-300" id="redWinPct">50.0%</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 本轮 BP 赛后评分报告（BP 结束后自动弹出展示） -->
+    <section id="bpGradeCard" class="hidden hok-panel rounded-2xl p-4 sm:p-5 border-amber-400/50 anim-grade">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/20 pb-3 mb-3">
+        <div class="flex items-center gap-3">
+          <div id="gradeBadge" class="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center text-2xl font-black text-slate-950 shadow-lg">S</div>
+          <div>
+            <h2 class="text-base font-extrabold text-amber-300">本轮 BP 赛后评分报告</h2>
+            <p id="gradeSummaryText" class="text-xs text-slate-300 mt-0.5"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-4 text-right">
+          <div>
+            <div class="text-[11px] text-slate-400">玩家 BP 综合分</div>
+            <div id="playerGradeScore" class="text-2xl font-black text-amber-300">90</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400">AI BP 综合分</div>
+            <div id="aiGradeScore" class="text-xl font-bold text-slate-300">85</div>
+          </div>
+        </div>
+      </div>
+      <div id="gradeBreakdown" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
+    </section>
+
+    <!-- 主战区：左蓝方 / 中英雄池 / 右红方 -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- 蓝方阵容与Ban位 -->
+      <div class="lg:col-span-3 hok-panel border-blue-500/30 rounded-2xl p-3 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <span class="text-sm font-bold text-blue-300">蓝方阵营 (BLUE)</span>
+          <span class="text-xs text-slate-400" id="blueScoreText">战力 0.0</span>
+        </div>
+
+        <div>
+          <div class="text-xs text-slate-400 mb-1.5">禁用英雄 (BAN)</div>
+          <div id="blueBans" class="grid grid-cols-5 gap-1.5"></div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs text-slate-400">出战阵容 (PICK)</span>
+            <span class="text-[10px] text-amber-400/80">点击槽位可换位</span>
+          </div>
+          <div id="bluePicks" class="flex flex-col gap-2"></div>
+        </div>
+
+        <div id="blueGlobalUsedWrap" class="hidden border-t border-slate-800 pt-2">
+          <div class="text-[11px] text-slate-400 mb-1">全局BP本方已锁定 (<span id="blueUsedCount">0</span>)</div>
+          <div id="blueUsedTags" class="flex flex-wrap gap-1"></div>
+        </div>
+      </div>
+
+      <!-- 中央英雄选择池 -->
+      <div class="lg:col-span-6 hok-panel rounded-2xl p-3 sm:p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="roleTabs" class="flex flex-wrap gap-1.5">
+            <button type="button" data-role="全部" class="role-tab px-2.5 py-1 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow">全部</button>
+            <button type="button" data-role="对抗路" class="role-tab px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700">对抗路</button>
+            <button type="button" data-role="打野" class="role-tab px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700">打野</button>
+            <button type="button" data-role="中路" class="role-tab px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700">中路</button>
+            <button type="button" data-role="发育路" class="role-tab px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700">发育路</button>
+            <button type="button" data-role="游走" class="role-tab px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700">游走</button>
+          </div>
+          <input id="searchInput" type="text" placeholder="搜索英雄名/标签..." class="bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-1 text-xs text-slate-200 w-full sm:w-44 focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <div id="specialActionBanner" class="hidden bg-amber-500/10 border border-amber-500/40 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <span id="specialActionText" class="text-xs text-amber-200"></span>
+          <button id="specialConfirmBtn" type="button" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shrink-0">确认提交</button>
+        </div>
+
+        <div id="heroGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 max-h-[470px] overflow-y-auto hero-grid-scroll pr-1"></div>
+      </div>
+
+      <!-- 红方阵容与Ban位 -->
+      <div class="lg:col-span-3 hok-panel border-rose-500/30 rounded-2xl p-3 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <span class="text-sm font-bold text-rose-300">红方阵营 (RED)</span>
+          <span class="text-xs text-slate-400" id="redScoreText">战力 0.0</span>
+        </div>
+
+        <div>
+          <div class="text-xs text-slate-400 mb-1.5">禁用英雄 (BAN)</div>
+          <div id="redBans" class="grid grid-cols-5 gap-1.5"></div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs text-slate-400">出战阵容 (PICK)</span>
+            <span class="text-[10px] text-amber-400/80">点击槽位可换位</span>
+          </div>
+          <div id="redPicks" class="flex flex-col gap-2"></div>
+        </div>
+
+        <div id="redGlobalUsedWrap" class="hidden border-t border-slate-800 pt-2">
+          <div class="text-[11px] text-slate-400 mb-1">全局BP本方已锁定 (<span id="redUsedCount">0</span>)</div>
+          <div id="redUsedTags" class="flex flex-wrap gap-1"></div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 底部：雷达图 + 诊断 + AI 教练日志 -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-4 hok-panel rounded-2xl p-3 sm:p-4">
+        <h2 class="text-sm font-bold text-amber-200 mb-2">双方五维能力对比雷达图</h2>
+        <div class="relative h-60">
+          <canvas id="radarChart"></canvas>
+        </div>
+      </div>
+
+      <div id="diagnosisPanel" class="lg:col-span-4 hok-panel rounded-2xl p-3 sm:p-4 flex flex-col gap-3">
+        <h2 class="text-sm font-bold text-amber-200">阵容结构诊断与克制/协同</h2>
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 text-xs">
+          <div class="font-semibold text-blue-300 mb-1">蓝方评估</div>
+          <div id="blueDiagnosis" class="space-y-1 text-slate-300">尚未选人</div>
+        </div>
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 text-xs">
+          <div class="font-semibold text-rose-300 mb-1">红方评估</div>
+          <div id="redDiagnosis" class="space-y-1 text-slate-300">尚未选人</div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-4 hok-panel rounded-2xl p-3 sm:p-4 flex flex-col">
+        <h2 class="text-sm font-bold text-amber-200 mb-2">AI 教练实时思路日志</h2>
+        <div id="coachLog" class="flex-1 max-h-60 overflow-y-auto log-scroll space-y-1.5 text-xs text-slate-300 pr-1"></div>
+      </div>
+    </section>
+
+    <!-- 系列赛历史战绩回看 -->
+    <section id="historySection" class="hidden hok-panel rounded-2xl p-3 sm:p-4">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-sm font-bold text-amber-200">系列赛历史小局 BP 回看</h2>
+        <span class="text-xs text-slate-400" id="historyCountText">已完成 0 局</span>
+      </div>
+      <div id="historyList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+  </main>
+
+  <!-- 英雄数据编辑器弹窗 -->
+  <div id="editorModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="hok-panel rounded-2xl max-w-lg w-full p-4 sm:p-5 flex flex-col gap-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="text-base font-bold text-amber-300">英雄数据与头像 ID 编辑器</h3>
+        <button id="closeEditorBtn" type="button" class="text-slate-400 hover:text-white text-sm px-2 py-1">关闭</button>
+      </div>
+
+      <div class="flex flex-col gap-2 text-xs">
+        <label class="text-slate-300 font-semibold">选择要编辑的英雄</label>
+        <select id="editorHeroSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200"></select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div class="flex flex-col gap-1">
+          <label class="text-slate-400">官方 ename 编号（决定头像）</label>
+          <input id="editorIdInput" type="text" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-slate-200" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-slate-400">主分路</label>
+          <select id="editorRoleSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-slate-200">
+            <option value="对抗路">对抗路</option>
+            <option value="打野">打野</option>
+            <option value="中路">中路</option>
+            <option value="发育路">发育路</option>
+            <option value="游走">游走</option>
+          </select>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-slate-400">版本梯度 (Tier)</label>
+          <select id="editorTierSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-slate-200">
+            <option value="T0">T0</option>
+            <option value="T1">T1</option>
+            <option value="T2">T2</option>
+            <option value="T3">T3</option>
+          </select>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-slate-400">基准胜率 (0.30 ~ 0.75)</label>
+          <input id="editorWrInput" type="number" step="0.005" min="0.30" max="0.75" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-slate-200" />
+        </div>
+      </div>
+
+      <p class="text-[11px] text-slate-400">修改会自动同步头像地址并保存到浏览器本地存储（localStorage）。</p>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+        <button id="restoreDefaultsBtn" type="button" class="text-xs text-rose-400 hover:text-rose-300 px-2 py-1">恢复默认全量数据</button>
+        <div class="flex gap-2">
+          <button id="saveEditorBtn" type="button" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg px-4 py-2">保存修改</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== 1. 数据集 ======
+    const DEFAULT_HEROES = [
+      {"id": "312", "name": "沈梦溪", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T0", "kpl_picks": 86, "win_rate": 0.523, "pick_rate": 0.28, "ban_rate": 0.22}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 2, "poke": 5, "clear_wave": 5, "mobility": 4, "protect": 1}, "tags": ["线权之王", "远程POKE", "巅峰对决镜像"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/312/312.jpg"},
+      {"id": "519", "name": "敖隐", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T0", "kpl_picks": 86, "win_rate": 0.512, "pick_rate": 0.27, "ban_rate": 0.3}, "damage_profile": {"physical": 0.7, "magic": 0.15, "true_dmg": 0.15}, "power_spike": {"early": 3, "mid": 4, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 4, "protect": 1}, "tags": ["大招保命", "混伤真伤", "后期大核"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/519/519.jpg"},
+      {"id": "128", "name": "曹操", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T0", "kpl_picks": 80, "win_rate": 0.6, "pick_rate": 0.25, "ban_rate": 0.28}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 4, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 4, "protect": 1}, "tags": ["高胜率战边", "吸血续航", "摇摆位"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/128/128.jpg"},
+      {"id": "107", "name": "赵云", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T0", "kpl_picks": 75, "win_rate": 0.547, "pick_rate": 0.24, "ban_rate": 0.35}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 3, "mobility": 4, "protect": 2}, "tags": ["摇摆打野", "感电开团", "免伤身板"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/107/107.jpg"},
+      {"id": "171", "name": "张飞", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T0", "kpl_picks": 75, "win_rate": 0.52, "pick_rate": 0.24, "ban_rate": 0.25}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 5, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 5}, "tags": ["万金油硬辅", "护盾保排", "反手吼大"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/171/171.jpg"},
+      {"id": "548", "name": "戈娅", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": 75, "win_rate": 0.507, "pick_rate": 0.23, "ban_rate": 0.15}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 3, "poke": 3, "clear_wave": 4, "mobility": 5, "protect": 1}, "tags": ["高机动走A", "大招团控", "转线快"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/548/548.jpg"},
+      {"id": "536", "name": "夏洛特", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T1", "kpl_picks": 73, "win_rate": 0.452, "pick_rate": 0.22, "ban_rate": 0.1}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 3}, "capabilities": {"frontline": 4, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 4, "protect": 2}, "tags": ["减攻速机制", "免伤霸体"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/536/536.jpg"},
+      {"id": "106", "name": "小乔", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T1", "kpl_picks": 72, "win_rate": 0.444, "pick_rate": 0.21, "ban_rate": 0.08}, "damage_profile": {"physical": 0.0, "magic": 1.0, "true_dmg": 0.0}, "power_spike": {"early": 2, "mid": 4, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["大后期法核", "高爆发AOE"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/106/106.jpg"},
+      {"id": "194", "name": "苏烈", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T1", "kpl_picks": 72, "win_rate": 0.444, "pick_rate": 0.21, "ban_rate": 0.2}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 4}, "capabilities": {"frontline": 5, "hard_cc": 5, "engage": 5, "poke": 1, "clear_wave": 2, "mobility": 2, "protect": 3}, "tags": ["强开团硬辅", "两条命容错"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/194/194.jpg"},
+      {"id": "577", "name": "少司缘", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T1", "kpl_picks": 68, "win_rate": 0.485, "pick_rate": 0.2, "ban_rate": 0.24}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 2, "hard_cc": 4, "engage": 4, "poke": 2, "clear_wave": 2, "mobility": 4, "protect": 4}, "tags": ["偷经济机制", "开团留人"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/577/577.jpg"},
+      {"id": "140", "name": "关羽", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T1", "kpl_picks": 64, "win_rate": 0.531, "pick_rate": 0.19, "ban_rate": 0.26}, "damage_profile": {"physical": 1.0, "magic": 0.0, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 4, "hard_cc": 5, "engage": 5, "poke": 2, "clear_wave": 4, "mobility": 5, "protect": 2}, "tags": ["绕后强开", "高速支援"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/140/140.jpg"},
+      {"id": "503", "name": "狂铁", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T1", "kpl_picks": 62, "win_rate": 0.484, "pick_rate": 0.18, "ban_rate": 0.1}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 5, "late": 3}, "capabilities": {"frontline": 4, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["线霸抗压", "高额护盾"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/503/503.jpg"},
+      {"id": "196", "name": "百里守约", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": 62, "win_rate": 0.452, "pick_rate": 0.18, "ban_rate": 0.12}, "damage_profile": {"physical": 1.0, "magic": 0.0, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 5, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["视野掌控", "超远POKE"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/196/196.jpg"},
+      {"id": "521", "name": "海月", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T0", "kpl_picks": 57, "win_rate": 0.684, "pick_rate": 0.19, "ban_rate": 0.42}, "damage_profile": {"physical": 0.0, "magic": 0.85, "true_dmg": 0.15}, "power_spike": {"early": 4, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 4, "engage": 4, "poke": 3, "clear_wave": 4, "mobility": 2, "protect": 2}, "tags": ["幻境关人", "高胜率T0中单"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/521/521.jpg"},
+      {"id": "537", "name": "司空震", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T0", "kpl_picks": 56, "win_rate": 0.571, "pick_rate": 0.18, "ban_rate": 0.3}, "damage_profile": {"physical": 0.1, "magic": 0.9, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 5}, "capabilities": {"frontline": 3, "hard_cc": 2, "engage": 4, "poke": 3, "clear_wave": 4, "mobility": 4, "protect": 1}, "tags": ["法系战边", "巅峰对决镜像"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/537/537.jpg"},
+      {"id": "582", "name": "元流之子(坦)", "primary_role": "打野", "roles": ["打野", "对抗路"], "meta": {"tier": "T0", "kpl_picks": null, "win_rate": 0.55, "pick_rate": 0.22, "ban_rate": 0.35}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 5, "hard_cc": 4, "engage": 5, "poke": 1, "clear_wave": 3, "mobility": 4, "protect": 3}, "tags": ["巅峰对决镜像", "坦野开团"], "avatar_url": "https://game-1255653016.file.myqcloud.com/manage/compress/custom_wzry_A1/cac95512290ea9de8d646dd648665797.jpg?imageMogr2/crop/860x438/gravity/center"},
+      {"id": "155", "name": "艾琳", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T0", "kpl_picks": null, "win_rate": 0.518, "pick_rate": 0.2, "ban_rate": 0.18}, "damage_profile": {"physical": 0.1, "magic": 0.9, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 2, "poke": 3, "clear_wave": 3, "mobility": 4, "protect": 1}, "tags": ["法术射手", "补足AP"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/155/155.jpg"},
+      {"id": "509", "name": "盾山", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T0", "kpl_picks": null, "win_rate": 0.535, "pick_rate": 0.14, "ban_rate": 0.52}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 3}, "capabilities": {"frontline": 5, "hard_cc": 4, "engage": 5, "poke": 1, "clear_wave": 1, "mobility": 2, "protect": 5}, "tags": ["格挡飞行物", "二闪背人", "高Ban率"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/509/509.jpg"},
+      {"id": "525", "name": "鲁班大师", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T0", "kpl_picks": null, "win_rate": 0.54, "pick_rate": 0.16, "ban_rate": 0.48}, "damage_profile": {"physical": 0.1, "magic": 0.9, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 5}, "capabilities": {"frontline": 4, "hard_cc": 5, "engage": 5, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 5}, "tags": ["链子救人", "强开拉人"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/525/525.jpg"},
+      {"id": "531", "name": "镜", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T0", "kpl_picks": null, "win_rate": 0.525, "pick_rate": 0.15, "ban_rate": 0.55}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 3, "poke": 2, "clear_wave": 4, "mobility": 5, "protect": 1}, "tags": ["顶级野核", "高Ban率"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/531/531.jpg"},
+      {"id": "180", "name": "哪吒", "primary_role": "对抗路", "roles": ["对抗路", "打野", "游走"], "meta": {"tier": "T0", "kpl_picks": null, "win_rate": 0.53, "pick_rate": 0.14, "ban_rate": 0.4}, "damage_profile": {"physical": 0.7, "magic": 0.0, "true_dmg": 0.3}, "power_spike": {"early": 3, "mid": 5, "late": 4}, "capabilities": {"frontline": 4, "hard_cc": 3, "engage": 5, "poke": 1, "clear_wave": 4, "mobility": 5, "protect": 1}, "tags": ["全图飞大", "真伤重伤"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/180/180.jpg"},
+      {"id": "126", "name": "夏侯惇", "primary_role": "打野", "roles": ["打野", "对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.51, "pick_rate": 0.18, "ban_rate": 0.15}, "damage_profile": {"physical": 0.7, "magic": 0.05, "true_dmg": 0.25}, "power_spike": {"early": 5, "mid": 4, "late": 3}, "capabilities": {"frontline": 5, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 3, "mobility": 3, "protect": 3}, "tags": ["三路摇摆", "坦野工具人"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/126/126.jpg"},
+      {"id": "193", "name": "铠", "primary_role": "打野", "roles": ["打野", "对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.505, "pick_rate": 0.16, "ban_rate": 0.12}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 4, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 2, "protect": 2}, "tags": ["肉铠坦野", "格挡多段"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/193/193.jpg"},
+      {"id": "157", "name": "不知火舞", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.508, "pick_rate": 0.18, "ban_rate": 0.2}, "damage_profile": {"physical": 0.0, "magic": 1.0, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 5, "engage": 5, "poke": 3, "clear_wave": 2, "mobility": 5, "protect": 1}, "tags": ["法刺开团", "连环硬控"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/157/157.jpg"},
+      {"id": "179", "name": "女娲", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.525, "pick_rate": 0.14, "ban_rate": 0.16}, "damage_profile": {"physical": 0.0, "magic": 1.0, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 4, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 5, "clear_wave": 5, "mobility": 3, "protect": 3}, "tags": ["阵地分割", "高地守塔"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/179/179.jpg"},
+      {"id": "199", "name": "公孙离", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.507, "pick_rate": 0.16, "ban_rate": 0.25}, "damage_profile": {"physical": 0.85, "magic": 0.15, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 2, "poke": 2, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["多段位移", "格挡飞行物"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/199/199.jpg"},
+      {"id": "191", "name": "大乔", "primary_role": "游走", "roles": ["游走", "中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.515, "pick_rate": 0.13, "ban_rate": 0.35}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 5}, "capabilities": {"frontline": 2, "hard_cc": 3, "engage": 3, "poke": 2, "clear_wave": 3, "mobility": 5, "protect": 4}, "tags": ["电梯转线", "运营核心"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/191/191.jpg"},
+      {"id": "156", "name": "张良", "primary_role": "游走", "roles": ["游走", "中路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.495, "pick_rate": 0.1, "ban_rate": 0.14}, "damage_profile": {"physical": 0.0, "magic": 0.7, "true_dmg": 0.3}, "power_spike": {"early": 4, "mid": 5, "late": 3}, "capabilities": {"frontline": 2, "hard_cc": 5, "engage": 4, "poke": 2, "clear_wave": 4, "mobility": 2, "protect": 5}, "tags": ["强压制大招", "专治突进"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/156/156.jpg"},
+      {"id": "590", "name": "心魔六耳", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.515, "pick_rate": 0.15, "ban_rate": 0.18}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 3, "engage": 4, "poke": 2, "clear_wave": 4, "mobility": 4, "protect": 1}, "tags": ["新锐打野", "切后突进"], "avatar_url": "https://game-1255653016.file.myqcloud.com/manage/compress/custom_wzry_A1/0c5519943de40de471e48220784486ef.jpg?imageMogr2/crop/860x438/gravity/center"},
+      {"id": "511", "name": "猪八戒", "primary_role": "对抗路", "roles": ["对抗路", "打野"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.49, "pick_rate": 0.12, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 3}, "capabilities": {"frontline": 5, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 3}, "tags": ["灰血坦边", "筑墙封路"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/511/511.jpg"},
+      {"id": "646", "name": "刀锋宝贝", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.512, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 2, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["高机动", "收割刺客", "2026新英雄"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/646/646.jpg"},
+      {"id": "592", "name": "王维", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.514, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["远程支援", "空山闪避", "2026新英雄"], "avatar_url": "https://game-1255653016.file.myqcloud.com/manage/compress/custom_wzry_A1/3f2ecfa22ae337321d3236e98fc874b1.jpg?imageMogr2/crop/860x438/gravity/center"},
+      {"id": "547", "name": "卢雅那", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.508, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["致盲机制", "高机动走A", "2026新英雄"], "avatar_url": "https://game-1255653016.file.myqcloud.com/manage/compress/custom_wzry_A1/25e7c82c46273bc9406eb73401ae76a4.jpg?imageMogr2/crop/860x438/gravity/center"},
+      {"id": "589", "name": "元流之子(刺)", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.51, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 2, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["切后突进", "2026新英雄"], "avatar_url": "https://game-1255653016.file.myqcloud.com/manage/compress/custom_wzry_A1/cac95512290ea9de8d646dd648665797.jpg?imageMogr2/crop/860x438/gravity/center"},
+      {"id": "188", "name": "大禹", "primary_role": "对抗路", "roles": ["对抗路", "游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.516, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 5, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["地形控制", "高坦度", "2026新英雄"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/188/188.jpg"},
+      {"id": "585", "name": "元流之子(辅)", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.509, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["团队增益", "保排"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/585/585.jpg"},
+      {"id": "172", "name": "蚩奼", "primary_role": "打野", "roles": ["打野", "对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.511, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["高机动", "多武器切换"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/172/172.jpg"},
+      {"id": "151", "name": "孙权", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.513, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 2, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["弓旗切换", "近战爆发", "混伤"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/151/151.jpg"},
+      {"id": "584", "name": "元流之子(射)", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.506, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 4, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["持续输出", "手长"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/584/584.jpg"},
+      {"id": "550", "name": "空空儿", "primary_role": "游走", "roles": ["游走", "中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.51, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["诡手分身", "窃取装备", "开团"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/550/550.jpg"},
+      {"id": "177", "name": "苍", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.515, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["草丛视野", "召唤狼群", "高机动"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/177/177.jpg"},
+      {"id": "581", "name": "影", "primary_role": "打野", "roles": ["打野", "对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.514, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["不屈复活", "切后突进"], "avatar_url": "https://game-1255653016.file.myqcloud.com/manage/compress/custom_wzry_A1/cef858b1b76f3a7f25d89b719fa01897.jpg?imageMogr2/crop/860x438/gravity/center"},
+      {"id": "580", "name": "元流之子(法)", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.508, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["群体爆发", "清线快"], "avatar_url": "https://game-1255653016.file.myqcloud.com/manage/compress/custom_wzry_A1/cac95512290ea9de8d646dd648665797.jpg?imageMogr2/crop/860x438/gravity/center"},
+      {"id": "517", "name": "大司命", "primary_role": "打野", "roles": ["打野", "对抗路"], "meta": {"tier": "T0", "kpl_picks": null, "win_rate": 0.522, "pick_rate": 0.08, "ban_rate": 0.2}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["斩杀机制", "穿墙续航", "T0野核"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/517/517.jpg"},
+      {"id": "563", "name": "海诺", "primary_role": "中路", "roles": ["中路", "对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.504, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 2, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["回溯保命", "远程消耗", "摇摆位"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/563/563.jpg"},
+      {"id": "159", "name": "朵莉亚", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T0", "kpl_picks": null, "win_rate": 0.508, "pick_rate": 0.08, "ban_rate": 0.2}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 2, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["刷新大招", "回复拉扯", "体系核心"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/159/159.jpg"},
+      {"id": "514", "name": "亚连", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.505, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.7, "magic": 0.05, "true_dmg": 0.25}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 4, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["混伤真伤", "切后不可选中"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/514/514.jpg"},
+      {"id": "564", "name": "姬小满", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.506, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 5, "late": 3}, "capabilities": {"frontline": 3, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["连招灵活", "强切后排"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/564/564.jpg"},
+      {"id": "545", "name": "莱西奥", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.498, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 4, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["滞空保命", "炮台AOE"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/545/545.jpg"},
+      {"id": "544", "name": "赵怀真", "primary_role": "打野", "roles": ["打野", "对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.495, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 3}, "capabilities": {"frontline": 4, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["格挡吸收", "反手团控"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/544/544.jpg"},
+      {"id": "105", "name": "廉颇", "primary_role": "游走", "roles": ["游走", "对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.496, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 3}, "capabilities": {"frontline": 5, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["全技能霸体", "开团承伤"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/105/105.jpg"},
+      {"id": "117", "name": "钟无艳", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.495, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 2}, "capabilities": {"frontline": 4, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["石化控制", "前期爆发"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/117/117.jpg"},
+      {"id": "120", "name": "白起", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.512, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 5, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["嘲讽强开", "高坦度回复"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/120/120.jpg"},
+      {"id": "123", "name": "吕布", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.492, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 2, "mid": 4, "late": 5}, "capabilities": {"frontline": 4, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["真实伤害", "大招封路", "克制护盾"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/123/123.jpg"},
+      {"id": "129", "name": "典韦", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.52, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.7, "magic": 0.05, "true_dmg": 0.25}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["解控疯狗", "真伤爆发"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/129/129.jpg"},
+      {"id": "134", "name": "达摩", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.508, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 4, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["闪现踢墙", "高爆发开团"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/134/134.jpg"},
+      {"id": "135", "name": "项羽", "primary_role": "对抗路", "roles": ["对抗路", "游走"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.501, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 5, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["专精暴击", "不屈免死"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/135/135.jpg"},
+      {"id": "139", "name": "老夫子", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.504, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 4, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["大招捆人", "免伤单带"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/139/139.jpg"},
+      {"id": "144", "name": "程咬金", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.495, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 5, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["大招回血", "带线骚扰"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/144/144.jpg"},
+      {"id": "149", "name": "刘邦", "primary_role": "对抗路", "roles": ["对抗路", "游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.51, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 4, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["全图传送保护", "四一分带"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/149/149.jpg"},
+      {"id": "154", "name": "花木兰", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.498, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 3}, "capabilities": {"frontline": 3, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["重剑霸体", "切C爆发"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/154/154.jpg"},
+      {"id": "166", "name": "亚瑟", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.502, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 3}, "capabilities": {"frontline": 4, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["沉默克制花哨", "万金油"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/166/166.jpg"},
+      {"id": "178", "name": "杨戬", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.5, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 3}, "capabilities": {"frontline": 3, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["韧性狗链", "斩杀续航"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/178/178.jpg"},
+      {"id": "125", "name": "元歌", "primary_role": "对抗路", "roles": ["对抗路", "中路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.494, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["傀儡探视野", "高上限刺杀"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/125/125.jpg"},
+      {"id": "507", "name": "李信", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.496, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 4, "late": 5}, "capabilities": {"frontline": 3, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["光信守塔/暗信偷野", "双形态"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/507/507.jpg"},
+      {"id": "510", "name": "孙策", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.509, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 3}, "capabilities": {"frontline": 4, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["开船全图支援", "强开控制"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/510/510.jpg"},
+      {"id": "518", "name": "马超", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.505, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 2, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["高速拉扯", "收割战边"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/518/518.jpg"},
+      {"id": "522", "name": "曜", "primary_role": "打野", "roles": ["打野", "对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.504, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["多段位移", "星削免伤"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/522/522.jpg"},
+      {"id": "527", "name": "蒙恬", "primary_role": "对抗路", "roles": ["对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.501, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 5, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["正面免伤", "越塔推塔"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/527/527.jpg"},
+      {"id": "121", "name": "芈月", "primary_role": "对抗路", "roles": ["对抗路", "打野"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.506, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.9, "magic": 0.1, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 3, "engage": 3, "poke": 1, "clear_wave": 4, "mobility": 3, "protect": 1}, "tags": ["边路线霸", "大招无敌单带"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/121/121.jpg"},
+      {"id": "137", "name": "司马懿", "primary_role": "打野", "roles": ["打野", "中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.511, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 3}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["超远切后", "沉默爆发"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/137/137.jpg"},
+      {"id": "515", "name": "嫦娥", "primary_role": "中路", "roles": ["中路", "打野"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.515, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.1, "magic": 0.9, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 5, "late": 4}, "capabilities": {"frontline": 4, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["蓝量护盾", "入侵野区"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/515/515.jpg"},
+      {"id": "523", "name": "西施", "primary_role": "中路", "roles": ["中路", "游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.502, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["钓鱼强开", "工具人中单"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/523/523.jpg"},
+      {"id": "116", "name": "阿轲", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.496, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["隐身收割", "刷新技能"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/116/116.jpg"},
+      {"id": "130", "name": "宫本武藏", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.512, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["锁头重伤", "克制回血"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/130/130.jpg"},
+      {"id": "131", "name": "李白", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.495, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["多段位移", "不可选中消耗"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/131/131.jpg"},
+      {"id": "146", "name": "露娜", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.508, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.1, "magic": 0.9, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 2, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["月下无限连", "高机动法野"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/146/146.jpg"},
+      {"id": "150", "name": "韩信", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.497, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 3}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["三段位移", "带线牵制"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/150/150.jpg"},
+      {"id": "153", "name": "兰陵王", "primary_role": "打野", "roles": ["打野", "游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.503, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 2}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["全程隐身", "切无位移C位"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/153/153.jpg"},
+      {"id": "162", "name": "娜可露露", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.495, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["高爆发切坦", "野核"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/162/162.jpg"},
+      {"id": "167", "name": "孙悟空", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.508, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["暴击秒脆皮", "一技能格挡"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/167/167.jpg"},
+      {"id": "170", "name": "刘备", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.502, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 2}, "capabilities": {"frontline": 3, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["大招免控护盾", "前期入侵"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/170/170.jpg"},
+      {"id": "183", "name": "雅典娜", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.514, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["献祭流视野", "高频突进"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/183/183.jpg"},
+      {"id": "195", "name": "百里玄策", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.498, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 3}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["钩子留人", "暴走收割"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/195/195.jpg"},
+      {"id": "501", "name": "明世隐", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.505, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["连体增伤", "养核体系"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/501/501.jpg"},
+      {"id": "198", "name": "梦奇", "primary_role": "打野", "roles": ["打野", "对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.503, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 4, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["高双抗护盾", "大招飞入"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/198/198.jpg"},
+      {"id": "502", "name": "裴擒虎", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.509, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 5, "late": 3}, "capabilities": {"frontline": 2, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["一级双形态", "野区入侵速推"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/502/502.jpg"},
+      {"id": "506", "name": "云中君", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.499, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 3}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["无视地形", "撕裂切后"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/506/506.jpg"},
+      {"id": "529", "name": "盘古", "primary_role": "打野", "roles": ["打野", "对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.502, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 3}, "capabilities": {"frontline": 3, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["缴械机制", "克制普攻核"], "avatar_url": "https://game-1255653016.file.myqcloud.com/manage/compress/custom_wzry_A1/880d627981a9e57615c0162cbc3b2c4a.jpg?imageMogr2/crop/860x438/gravity/center"},
+      {"id": "528", "name": "澜", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.506, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 2, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["高机动收割", "二技能回推"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/528/528.jpg"},
+      {"id": "533", "name": "阿古朵", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.501, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 4, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["放生刷野", "推塔召唤"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/533/533.jpg"},
+      {"id": "538", "name": "云缨", "primary_role": "打野", "roles": ["打野", "对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.497, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 3}, "capabilities": {"frontline": 3, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["枪意多段", "拉扯控场"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/538/538.jpg"},
+      {"id": "542", "name": "暃", "primary_role": "打野", "roles": ["打野"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.509, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 2, "engage": 3, "poke": 1, "clear_wave": 3, "mobility": 5, "protect": 1}, "tags": ["飞檐走壁", "大招斩杀"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/542/542.jpg"},
+      {"id": "108", "name": "墨子", "primary_role": "游走", "roles": ["游走", "中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.514, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["远程POKE控场", "大招反手"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/108/108.jpg"},
+      {"id": "109", "name": "妲己", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.495, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 2, "mid": 4, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["单体硬控", "蹲草秒人"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/109/109.jpg"},
+      {"id": "110", "name": "嬴政", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.518, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["超远大招扫射", "清线守塔"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/110/110.jpg"},
+      {"id": "115", "name": "高渐离", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.504, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 2, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["大招冲阵AOE", "免伤进场"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/115/115.jpg"},
+      {"id": "119", "name": "扁鹊", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.508, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 2, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["群体奶毒", "站桩拉扯"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/119/119.jpg"},
+      {"id": "124", "name": "周瑜", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.506, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 5, "late": 3}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["铺火磨塔", "前期抢线"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/124/124.jpg"},
+      {"id": "127", "name": "甄姬", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.516, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["冰冻连环控", "大招分割阵型"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/127/127.jpg"},
+      {"id": "136", "name": "武则天", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.524, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["全图大招开团", "手长控制"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/136/136.jpg"},
+      {"id": "141", "name": "貂蝉", "primary_role": "中路", "roles": ["中路", "对抗路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.502, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.7, "magic": 0.05, "true_dmg": 0.25}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 2, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["真伤拉扯", "二技能无敌帧"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/141/141.jpg"},
+      {"id": "142", "name": "安琪拉", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.501, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["超高爆发", "秒前排"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/142/142.jpg"},
+      {"id": "148", "name": "姜子牙", "primary_role": "中路", "roles": ["中路", "游走"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.498, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["封神突破等级", "远程消耗"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/148/148.jpg"},
+      {"id": "152", "name": "王昭君", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T0", "kpl_picks": null, "win_rate": 0.518, "pick_rate": 0.08, "ban_rate": 0.2}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 5}, "capabilities": {"frontline": 2, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["冻人封路", "大招守塔克突进"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/152/152.jpg"},
+      {"id": "182", "name": "干将莫邪", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.506, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["超远双剑狙击", "爆发消耗"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/182/182.jpg"},
+      {"id": "190", "name": "诸葛亮", "primary_role": "中路", "roles": ["中路", "打野"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.499, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["大招收割刷新", "高机动法核"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/190/190.jpg"},
+      {"id": "197", "name": "弈星", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.507, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["大招棋盘框人", "名刀被动"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/197/197.jpg"},
+      {"id": "504", "name": "米莱狄", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.505, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 3}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["召唤拆塔", "无兵线推塔"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/504/504.jpg"},
+      {"id": "513", "name": "上官婉儿", "primary_role": "中路", "roles": ["中路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.504, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 3}, "capabilities": {"frontline": 1, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["飞天不可选中", "强切后排"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/513/513.jpg"},
+      {"id": "176", "name": "杨玉环", "primary_role": "中路", "roles": ["中路", "游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.51, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 2, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["群体抬血", "大招无敌拉扯"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/176/176.jpg"},
+      {"id": "534", "name": "金蝉", "primary_role": "中路", "roles": ["中路", "游走"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.506, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.05, "magic": 0.95, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 2, "hard_cc": 3, "engage": 2, "poke": 4, "clear_wave": 4, "mobility": 2, "protect": 1}, "tags": ["紧箍圈锁位移", "全队减伤"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/534/534.jpg"},
+      {"id": "111", "name": "孙尚香", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.503, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 4, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["一技能翻滚爆发", "后期大核"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/111/111.jpg"},
+      {"id": "112", "name": "鲁班七号", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.504, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 4, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["百分比扫射打肉", "无位移大核"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/112/112.jpg"},
+      {"id": "132", "name": "马可波罗", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.492, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["真实伤害", "两段位移", "克制笨重坦克"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/132/132.jpg"},
+      {"id": "133", "name": "狄仁杰", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.512, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["二技能解控", "黄牌减双抗", "万金油射手"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/133/133.jpg"},
+      {"id": "169", "name": "后羿", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.51, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 4, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["全图鸟开团", "极致站桩输出"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/169/169.jpg"},
+      {"id": "173", "name": "李元芳", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.498, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 3}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["二技能不可选中", "控龙推塔"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/173/173.jpg"},
+      {"id": "174", "name": "虞姬", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.505, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 4, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["二技能物理免疫", "克制物理刺客"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/174/174.jpg"},
+      {"id": "192", "name": "黄忠", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.508, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 4, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["架炮守高地", "超远射程"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/192/192.jpg"},
+      {"id": "508", "name": "伽罗", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.514, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 2, "mid": 4, "late": 5}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["超长射程", "破盾克星"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/508/508.jpg"},
+      {"id": "524", "name": "蒙犽", "primary_role": "发育路", "roles": ["发育路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.496, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.95, "magic": 0.05, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 1, "engage": 1, "poke": 3, "clear_wave": 3, "mobility": 3, "protect": 1}, "tags": ["全图支援大招", "持续扫射"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/524/524.jpg"},
+      {"id": "113", "name": "庄周", "primary_role": "游走", "roles": ["游走", "对抗路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.508, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 4, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["全队群体解控", "免控搅局"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/113/113.jpg"},
+      {"id": "114", "name": "刘禅", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.506, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 3}, "capabilities": {"frontline": 4, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["干扰连环控塔", "速推体系"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/114/114.jpg"},
+      {"id": "118", "name": "孙膑", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.514, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 3, "mid": 5, "late": 5}, "capabilities": {"frontline": 2, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["二技能加速抬血", "大招沉默拉扯"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/118/118.jpg"},
+      {"id": "168", "name": "牛魔", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.518, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 5, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["双抗光环", "大闪强开"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/168/168.jpg"},
+      {"id": "175", "name": "钟馗", "primary_role": "游走", "roles": ["游走", "中路"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.502, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 4, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["二技能钩人", "抽奖开团"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/175/175.jpg"},
+      {"id": "184", "name": "蔡文姬", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.522, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 2, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["极致奶妈", "二技能弹弹乐"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/184/184.jpg"},
+      {"id": "186", "name": "太乙真人", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.509, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 3, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["加钱加速发育", "大招复活保核"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/186/186.jpg"},
+      {"id": "187", "name": "东皇太一", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.504, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 4, "late": 3}, "capabilities": {"frontline": 4, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["强压制大招", "专治花里胡哨"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/187/187.jpg"},
+      {"id": "189", "name": "鬼谷子", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T2", "kpl_picks": null, "win_rate": 0.501, "pick_rate": 0.08, "ban_rate": 0.02}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 5, "mid": 5, "late": 3}, "capabilities": {"frontline": 2, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["隐身加速拉人", "强开节奏"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/189/189.jpg"},
+      {"id": "505", "name": "瑶", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.506, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 4}, "capabilities": {"frontline": 1, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["附身护盾", "配野核/射手"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/505/505.jpg"},
+      {"id": "534", "name": "桑启", "primary_role": "游走", "roles": ["游走"], "meta": {"tier": "T1", "kpl_picks": null, "win_rate": 0.512, "pick_rate": 0.08, "ban_rate": 0.06}, "damage_profile": {"physical": 0.25, "magic": 0.75, "true_dmg": 0.0}, "power_spike": {"early": 4, "mid": 5, "late": 5}, "capabilities": {"frontline": 2, "hard_cc": 4, "engage": 4, "poke": 1, "clear_wave": 2, "mobility": 3, "protect": 4}, "tags": ["草丛飞跃", "群体持续回血"], "avatar_url": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/534/534.jpg"}
+    ];
+
+    const SYNERGIES = [
+      { heroes: ["191", "199"], score: 6.5, reason: "乔离体系：大乔二技能配合公孙离伞实现无伤换血与转线" },
+      { heroes: ["191", "537"], score: 4.5, reason: "大乔+司空震：快速补状态与边带牵制" },
+      { heroes: ["525", "106"], score: 5.0, reason: "鲁班大师+小乔：链子弥补无位移短板，拉人接吹飞" },
+      { heroes: ["525", "196"], score: 4.5, reason: "鲁班大师+百里守约：提升守约转点与生存" },
+      { heroes: ["171", "519"], score: 4.0, reason: "张飞+敖隐：双保命大招极大提升后排容错" },
+      { heroes: ["171", "155"], score: 4.0, reason: "张飞+艾琳：护盾掩护法射持续风筝" },
+      { heroes: ["194", "157"], score: 5.0, reason: "苏烈+不知火舞：双强开连环控制链" },
+      { heroes: ["312", "196"], score: 4.5, reason: "沈梦溪+百里守约：双POKE远程消耗体系" },
+      { heroes: ["582", "312"], score: 4.0, reason: "元流之子(坦)+沈梦溪：坦克打野顶前，炮台安全输出" },
+      { heroes: ["577", "548"], score: 4.0, reason: "少司缘+戈娅：高机动越塔与追击留人" },
+      { heroes: ["521", "107"], score: 4.0, reason: "海月+赵云：海月拉走核心，赵云大招切入减员" },
+      { heroes: ["180", "140"], score: 4.5, reason: "哪吒+关羽：全图流双强开冲阵" }
+    ];
+
+    const COUNTERS = [
+      { source: "156", target: "531", score: 5.5, reason: "张良大招强压制克制镜飞雷神" },
+      { source: "156", target: "199", score: 4.5, reason: "张良强控限制公孙离位移空间" },
+      { source: "156", target: "140", score: 4.0, reason: "张良技能易断关羽马腿" },
+      { source: "521", target: "519", score: 4.5, reason: "海月幻境隔绝保护并逼出敖隐大招" },
+      { source: "521", target: "155", score: 4.0, reason: "海月单挑幻境压制艾琳风筝" },
+      { source: "509", target: "196", score: 5.0, reason: "盾山举盾完全克制百里守约狙击弹道" },
+      { source: "509", target: "548", score: 4.5, reason: "盾山格挡戈娅密集普攻弹道" },
+      { source: "509", target: "312", score: 4.0, reason: "盾山格挡沈梦溪飞行炸弹" },
+      { source: "536", target: "128", score: 4.0, reason: "夏洛特减攻速对线压制曹操" },
+      { source: "536", target: "140", score: 4.0, reason: "夏洛特高频减速克制关羽冲锋" },
+      { source: "193", target: "548", score: 4.0, reason: "铠大招固定格挡天克戈娅多段输出" },
+      { source: "193", target: "155", score: 4.0, reason: "铠大招格挡压制艾琳普攻" },
+      { source: "179", target: "106", score: 3.5, reason: "女娲手长矩阵压制无位移小乔" },
+      { source: "180", target: "191", score: 4.0, reason: "哪吒重伤与全图追击克制大乔电梯" },
+      { source: "537", target: "511", score: 4.0, reason: "司空震远程法伤压制笨重坦边猪八戒" },
+      { source: "525", target: "171", score: 3.0, reason: "鲁班大师强开撕开张飞阵型" },
+      { source: "312", target: "509", score: 3.0, reason: "沈梦溪贴脸滚炸打断盾山架盾" },
+      { source: "128", target: "503", score: 3.0, reason: "曹操中后期单挑续航压制狂铁" }
+    ];
+
+    const KPL_STEPS = [
+      { side: "blue", type: "ban", label: "一阶段禁用 · 蓝方 Ban 1" },
+      { side: "red", type: "ban", label: "一阶段禁用 · 红方 Ban 1" },
+      { side: "blue", type: "ban", label: "一阶段禁用 · 蓝方 Ban 2" },
+      { side: "red", type: "ban", label: "一阶段禁用 · 红方 Ban 2" },
+      { side: "blue", type: "pick", label: "一阶段选择 · 蓝方 1 楼" },
+      { side: "red", type: "pick", label: "一阶段选择 · 红方 1 楼" },
+      { side: "red", type: "pick", label: "一阶段选择 · 红方 2 楼" },
+      { side: "blue", type: "pick", label: "一阶段选择 · 蓝方 2 楼" },
+      { side: "blue", type: "pick", label: "一阶段选择 · 蓝方 3 楼" },
+      { side: "red", type: "pick", label: "一阶段选择 · 红方 3 楼" },
+      { side: "red", type: "ban", label: "二阶段禁用 · 红方 Ban 3" },
+      { side: "blue", type: "ban", label: "二阶段禁用 · 蓝方 Ban 3" },
+      { side: "red", type: "ban", label: "二阶段禁用 · 红方 Ban 4" },
+      { side: "blue", type: "ban", label: "二阶段禁用 · 蓝方 Ban 4" },
+      { side: "red", type: "ban", label: "二阶段禁用 · 红方 Ban 5" },
+      { side: "blue", type: "ban", label: "二阶段禁用 · 蓝方 Ban 5" },
+      { side: "red", type: "pick", label: "二阶段选择 · 红方 4 楼" },
+      { side: "blue", type: "pick", label: "二阶段选择 · 蓝方 4 楼" },
+      { side: "blue", type: "pick", label: "二阶段选择 · 蓝方 5 楼" },
+      { side: "red", type: "pick", label: "二阶段选择 · 红方 5 楼 (Counter位)" }
+    ];
+
+    const RANKED_PICK_STEPS = [
+      { side: "blue", type: "pick", label: "选将 · 蓝方 1 楼" },
+      { side: "red", type: "pick", label: "选将 · 红方 1 楼" },
+      { side: "red", type: "pick", label: "选将 · 红方 2 楼" },
+      { side: "blue", type: "pick", label: "选将 · 蓝方 2 楼" },
+      { side: "blue", type: "pick", label: "选将 · 蓝方 3 楼" },
+      { side: "red", type: "pick", label: "选将 · 红方 3 楼" },
+      { side: "red", type: "pick", label: "选将 · 红方 4 楼" },
+      { side: "blue", type: "pick", label: "选将 · 蓝方 4 楼" },
+      { side: "blue", type: "pick", label: "选将 · 蓝方 5 楼" },
+      { side: "red", type: "pick", label: "选将 · 红方 5 楼" }
+    ];
+
+    const ROLE_BADGE_COLORS = {
+      "对抗路": "text-amber-300 bg-amber-500/15 border-amber-500/30",
+      "打野": "text-emerald-300 bg-emerald-500/15 border-emerald-500/30",
+      "中路": "text-purple-300 bg-purple-500/15 border-purple-500/30",
+      "发育路": "text-rose-300 bg-rose-500/15 border-rose-500/30",
+      "游走": "text-cyan-300 bg-cyan-500/15 border-cyan-500/30"
+    };
+
+    const STORAGE_KEY = "hok_bp_custom_heroes_v4";
+
+    function loadInitialHeroes() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_HEROES));
+    }
+
+    // ====== 2. 全局状态 ======
+    const state = {
+      heroes: loadInitialHeroes(),
+      mode: "KPL_BO7",
+      playerSide: "blue",
+      aiStyle: "coach",
+      coachAssist: false,
+      timerEnabled: false,
+      countdown: 0,
+      countdownInterval: null,
+      gameNumber: 1,
+      roleFilter: "全部",
+      searchQuery: "",
+      blueUsedIds: new Set(),
+      redUsedIds: new Set(),
+      blueBans: [],
+      redBans: [],
+      bluePicks: [],
+      redPicks: [],
+      swapSelection: null,
+      stepIndex: 0,
+      phase: "active",
+      pendingBlindBans: [],
+      pendingPeakPicks: [],
+      matchHistory: [],
+      logs: [],
+      aiTimer: null
+    };
+
+    let radarInstance = null;
+
+    const heroMap = () => {
+      const m = new Map();
+      state.heroes.forEach(h => m.set(String(h.id), h));
+      return m;
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById("toastBox");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    function addLog(text, tone = "neutral") {
+      state.logs.unshift({ text, tone, time: new Date().toLocaleTimeString("zh-CN", { hour12: false }) });
+      renderLogs();
+    }
+
+    // ====== 3. 精细化胜率与阵容评估引擎 ======
+    function metaScore(h) {
+      const m = h.meta || {};
+      const wr = m.win_rate ?? 0.5;
+      const br = m.ban_rate ?? 0.01;
+      const pr = m.pick_rate ?? 0.05;
+      const tierBonus = m.tier === "T0" ? 2.8 : (m.tier === "T1" ? 1.2 : 0);
+      return (wr - 0.5) * 100 + 12 * br + 6 * pr + tierBonus;
+    }
+
+    function getCoveredRoles(picks) {
+      const covered = new Set();
+      picks.forEach(h => {
+        const primary = h.primary_role;
+        if (!covered.has(primary)) covered.add(primary);
+        else {
+          const alt = (h.roles || []).find(r => !covered.has(r));
+          covered.add(alt || primary);
+        }
+      });
+      return covered;
+    }
+
+    function computeTeamRadar(picks) {
+      if (!picks.length) return [0, 0, 0, 0, 0];
+      let fl = 0, cc = 0, early = 0, late = 0, pokeClear = 0;
+      picks.forEach(h => {
+        const cap = h.capabilities || {};
+        fl += cap.frontline || 2;
+        cc += ((cap.hard_cc || 2) + (cap.engage || 2)) / 2;
+        early += (h.power_spike?.early) || 3;
+        late += (h.power_spike?.late) || 3;
+        pokeClear += ((cap.poke || 2) + (cap.clear_wave || 3)) / 2;
+      });
+      const n = picks.length;
+      const norm = v => Math.min(100, Math.round((v / (n * 5)) * 100));
+      return [norm(fl), norm(cc), norm(early), norm(late), norm(pokeClear)];
+    }
+
+    function evaluateTeam(picks) {
+      if (!picks.length) {
+        return { total: 0, meta: 0, synergy: 0, structure: 0, tempo: 0, roleComplete: 0, synNotes: [], warnings: [], coveredCount: 0 };
+      }
+      let meta = 0;
+      let frontline = 0, hardCC = 0, maxEngage = 0, clearWave = 0;
+      let phy = 0, mag = 0, tru = 0, earlySum = 0, lateSum = 0;
+
+      picks.forEach(h => {
+        meta += metaScore(h);
+        const cap = h.capabilities || {};
+        frontline += cap.frontline || 2;
+        hardCC += cap.hard_cc || 2;
+        maxEngage = Math.max(maxEngage, cap.engage || 2);
+        clearWave += cap.clear_wave || 3;
+        const dmg = h.damage_profile || { physical: 0.8, magic: 0.2, true_dmg: 0 };
+        phy += dmg.physical || 0;
+        mag += dmg.magic || 0;
+        tru += dmg.true_dmg || 0;
+        earlySum += (h.power_spike && h.power_spike.early) || 3;
+        lateSum += (h.power_spike && h.power_spike.late) || 3;
+      });
+
+      const ids = new Set(picks.map(h => String(h.id)));
+      let synergy = 0;
+      const synNotes = [];
+      SYNERGIES.forEach(s => {
+        if (ids.has(s.heroes[0]) && ids.has(s.heroes[1])) {
+          synergy += s.score;
+          synNotes.push(`${s.reason} (+${s.score})`);
+        }
+      });
+
+      // 五路完整度检测（核心：避免重位置/缺打野/缺射手）
+      const covered = getCoveredRoles(picks);
+      const lambda = picks.length <= 3 ? 0 : (picks.length === 4 ? 0.5 : 1.0);
+      let structureRaw = 0;
+      const warnings = [];
+
+      if (picks.length >= 4) {
+        const missingCount = picks.length - covered.size;
+        if (missingCount > 0) {
+          structureRaw -= missingCount * 6.5;
+          warnings.push(`存在分路重叠/缺口 (${missingCount} 个位置冲突)`);
+        }
+        if (frontline < 10) {
+          structureRaw -= (10 - frontline) * 1.4;
+          warnings.push(`前排承伤不足 (${frontline}/10)`);
+        }
+        if (maxEngage < 3 && hardCC < 9) {
+          structureRaw -= 5.5;
+          warnings.push("缺少强开手段与硬控留人");
+        }
+        const n = picks.length;
+        const avgPhy = phy / n, avgMag = mag / n, avgTru = tru / n;
+        if (Math.max(avgPhy, avgMag) > 0.80 && avgTru < 0.10) {
+          structureRaw -= 5.0;
+          warnings.push(avgPhy > avgMag ? "偏纯物理阵容，易被护甲装反制" : "偏纯法术阵容，易被魔女斗篷针对");
+        }
+        if (clearWave < 13 && picks.length === 5) {
+          structureRaw -= 3.5;
+          warnings.push("高地清线守塔偏弱");
+        }
+      }
+      const structure = structureRaw * lambda;
+
+      let tempo = 0;
+      if (picks.length === 5) {
+        const avgEarly = earlySum / 5;
+        const avgLate = lateSum / 5;
+        if (avgEarly < 2.7) {
+          tempo -= 4.5;
+          warnings.push("前期节奏偏弱，野区易遭入侵");
+        } else if (avgEarly >= 3.6 && avgLate >= 3.8) {
+          tempo += 2.5;
+        }
+      }
+
+      return {
+        total: meta + synergy + structure + tempo,
+        meta, synergy, structure, tempo,
+        coveredCount: covered.size,
+        synNotes, warnings
+      };
+    }
+
+    function evaluateMatchup(bluePicks, redPicks) {
+      const bEval = evaluateTeam(bluePicks);
+      const rEval = evaluateTeam(redPicks);
+      const bIds = new Set(bluePicks.map(h => String(h.id)));
+      const rIds = new Set(redPicks.map(h => String(h.id)));
+
+      let deltaCounter = 0;
+      const blueCounterNotes = [];
+      const redCounterNotes = [];
+
+      COUNTERS.forEach(c => {
+        if (bIds.has(c.source) && rIds.has(c.target)) {
+          deltaCounter += c.score;
+          blueCounterNotes.push(`${c.reason} (+${c.score})`);
+        }
+        if (rIds.has(c.source) && bIds.has(c.target)) {
+          deltaCounter -= c.score;
+          redCounterNotes.push(`${c.reason} (+${c.score})`);
+        }
+      });
+
+      const hasTag = (h, kw) => (h.tags || []).some(t => t.includes(kw));
+      const checkDynamicPair = (atk, def) => {
+        let pts = 0, msg = "";
+        if (hasTag(atk, "强压制") && (hasTag(def, "高机动") || hasTag(def, "多段位移") || hasTag(def, "飞天"))) {
+          pts = 2.4; msg = `${atk.name}强压制限制${def.name}进场`;
+        } else if (hasTag(atk, "真实伤害") && (def.capabilities?.frontline >= 4)) {
+          pts = 1.8; msg = `${atk.name}真伤破甲克制高坦度${def.name}`;
+        } else if (hasTag(atk, "重伤") && (hasTag(def, "回血") || hasTag(def, "续航") || hasTag(def, "奶"))) {
+          pts = 1.8; msg = `${atk.name}重伤机制限制${def.name}回复`;
+        } else if (hasTag(atk, "群体解控") && (def.capabilities?.hard_cc >= 4)) {
+          pts = 1.8; msg = `${atk.name}群体解控化解${def.name}强控`;
+        }
+        return { pts, msg };
+      };
+
+      bluePicks.forEach(bh => {
+        redPicks.forEach(rh => {
+          if (!COUNTERS.some(c => c.source === String(bh.id) && c.target === String(rh.id))) {
+            const d1 = checkDynamicPair(bh, rh);
+            if (d1.pts > 0) {
+              deltaCounter += d1.pts;
+              if (blueCounterNotes.length < 4) blueCounterNotes.push(`${d1.msg} (+${d1.pts})`);
+            }
+          }
+          if (!COUNTERS.some(c => c.source === String(rh.id) && c.target === String(bh.id))) {
+            const d2 = checkDynamicPair(rh, bh);
+            if (d2.pts > 0) {
+              deltaCounter -= d2.pts;
+              if (redCounterNotes.length < 4) redCounterNotes.push(`${d2.msg} (+${d2.pts})`);
+            }
+          }
+        });
+      });
+
+      const deltaS = (bEval.total - rEval.total) + deltaCounter;
+      const blueProb = 1 / (1 + Math.exp(-0.085 * deltaS));
+      return { blueProb, redProb: 1 - blueProb, bEval, rEval, deltaCounter, blueCounterNotes, redCounterNotes };
+    }
+
+    // 计算本轮 BP 0-100 综合评分（用于赛后打分报告）
+    function calculateBPGrade(side) {
+      const isBlue = side === "blue";
+      const picks = isBlue ? state.bluePicks : state.redPicks;
+      const oppPicks = isBlue ? state.redPicks : state.bluePicks;
+      const res = evaluateMatchup(state.bluePicks, state.redPicks);
+      const ev = isBlue ? res.bEval : res.rEval;
+      const counterNotes = isBlue ? res.blueCounterNotes : res.redCounterNotes;
+      const netCounter = isBlue ? res.deltaCounter : -res.deltaCounter;
+
+      const metaPts = Math.min(25, Math.max(10, Math.round(16 + ev.meta * 0.45)));
+      const structPts = Math.min(30, Math.max(8, Math.round(28 + ev.structure * 1.4 + ev.tempo * 0.8)));
+      const synPts = Math.min(20, Math.max(6, Math.round(10 + ev.synergy * 1.4)));
+      const ctrPts = Math.min(25, Math.max(6, Math.round(14 + netCounter * 1.1)));
+      const total = Math.min(100, metaPts + structPts + synPts + ctrPts);
+
+      let tier = "C";
+      if (total >= 90) tier = "S";
+      else if (total >= 80) tier = "A";
+      else if (total >= 70) tier = "B";
+      else if (total < 60) tier = "D";
+
+      return { total, tier, metaPts, structPts, synPts, ctrPts, ev, counterNotes, winPct: ((isBlue ? res.blueProb : res.redProb) * 100).toFixed(1) };
+    }
+
+    // ====== 4. 赛制与会变阵的 AI 教练决策 ======
+    function isGlobalBP() {
+      return state.mode === "KPL_BO7" || state.mode === "KPL_BO5";
+    }
+
+    function isPeakBlindGame() {
+      return state.mode === "KPL_BO7" && state.gameNumber === 7;
+    }
+
+    function activeSteps() {
+      return isGlobalBP() ? KPL_STEPS : RANKED_PICK_STEPS;
+    }
+
+    function currentStep() {
+      if (state.phase !== "active") return null;
+      return activeSteps()[state.stepIndex] || null;
+    }
+
+    function isHeroLockedForSide(heroId, side) {
+      const id = String(heroId);
+      if (isPeakBlindGame()) return false;
+      if (state.blueBans.some(h => String(h.id) === id) || state.redBans.some(h => String(h.id) === id)) return true;
+      if (state.bluePicks.some(h => String(h.id) === id) || state.redPicks.some(h => String(h.id) === id)) return true;
+      if (isGlobalBP()) {
+        if (side === "blue" && state.blueUsedIds.has(id)) return true;
+        if (side === "red" && state.redUsedIds.has(id)) return true;
+      }
+      return false;
+    }
+
+    function getTopRecommendations(side, type, limit = 3, style = "coach") {
+      const oppSide = side === "blue" ? "red" : "blue";
+      const myPicks = side === "blue" ? state.bluePicks : state.redPicks;
+      const oppPicks = side === "blue" ? state.redPicks : state.bluePicks;
+      const hasTag = (h, kw) => (h.tags || []).some(t => t.includes(kw));
+
+      if (type === "ban") {
+        const oppCovered = getCoveredRoles(oppPicks);
+        const missingRoles = ["对抗路", "打野", "中路", "发育路", "游走"].filter(r => !oppCovered.has(r));
+        const candidates = state.heroes.filter(h => !isHeroLockedForSide(h.id, oppSide) && !isHeroLockedForSide(h.id, side));
+        return candidates.map(h => {
+          let val = metaScore(h);
+          let reason = "封锁版本高胜率核心";
+          if (style === "coach") {
+            if (oppPicks.length >= 2 && missingRoles.includes(h.primary_role)) {
+              val += 7.5;
+              reason = `精准针对对手尚未选出的「${h.primary_role}」`;
+            }
+            oppPicks.forEach(op => {
+              SYNERGIES.forEach(s => {
+                if ((s.heroes[0] === String(h.id) && s.heroes[1] === String(op.id)) ||
+                    (s.heroes[1] === String(h.id) && s.heroes[0] === String(op.id))) {
+                  val += s.score * 1.6;
+                  reason = `拆散对手「${op.name}+${h.name}」体系`;
+                }
+              });
+            });
+          }
+          return { hero: h, score: val, reason };
+        }).sort((a, b) => b.score - a.score).slice(0, limit);
+      }
+
+      const myCovered = getCoveredRoles(myPicks);
+      const missingRoles = ["对抗路", "打野", "中路", "发育路", "游走"].filter(r => !myCovered.has(r));
+      const candidates = state.heroes.filter(h => !isHeroLockedForSide(h.id, side));
+
+      return candidates.map(h => {
+        let score = 0;
+        let reason = "";
+
+        // 严格分路优先级：主分路远高于摇摆副分路，杜绝“非主流强行摇摆”
+        const isPrimaryFit = missingRoles.includes(h.primary_role);
+        const altRole = (h.roles || []).find(r => missingRoles.includes(r));
+
+        if (isPrimaryFit) {
+          score += 26;
+        } else if (altRole) {
+          score += 12;
+        } else {
+          score -= 40; // 已满位置绝不重复选
+        }
+
+        if (style === "solo") {
+          score += metaScore(h);
+          reason = isPrimaryFit ? `补齐「${h.primary_role}」位` : "版本强势单卡";
+        } else {
+          const nextMy = [...myPicks, h];
+          const sim = side === "blue" ? evaluateMatchup(nextMy, oppPicks) : evaluateMatchup(oppPicks, nextMy);
+          score += side === "blue" ? (sim.blueProb * 100) : (sim.redProb * 100);
+
+          // 主动变阵逻辑：根据对手已选英雄动态变阵反制
+          let pivotNote = "";
+          if (oppPicks.some(op => hasTag(op, "高机动") || hasTag(op, "多段位移")) && hasTag(h, "强压制")) {
+            score += 6.5;
+            pivotNote = "变阵拿强压制锁死对手高机动";
+          } else if (oppPicks.filter(op => (op.capabilities?.frontline || 0) >= 4).length >= 2 && hasTag(h, "真实伤害")) {
+            score += 5.5;
+            pivotNote = "见对面多前排，变阵补真伤破甲";
+          } else if (oppPicks.some(op => hasTag(op, "回血") || hasTag(op, "奶")) && hasTag(h, "重伤")) {
+            score += 5.0;
+            pivotNote = "变阵拿重伤克制对手续航体系";
+          }
+
+          if (isGlobalBP() && state.gameNumber <= 2 && h.meta?.tier === "T0" && myPicks.length === 0) {
+            score -= 2.0;
+          }
+
+          const targetRole = isPrimaryFit ? h.primary_role : (altRole || h.primary_role);
+          reason = pivotNote || (isPrimaryFit ? `补齐「${targetRole}」并优化阵容胜率` : `摇摆补位「${targetRole}」`);
+        }
+
+        return { hero: h, score, reason };
+      }).sort((a, b) => b.score - a.score).slice(0, limit);
+    }
+
+    // ====== 5. 倒计时与流程控制 ======
+    function stopTurnTimer() {
+      clearInterval(state.countdownInterval);
+      state.countdownInterval = null;
+      document.getElementById("countdownBadge").classList.add("hidden");
+    }
+
+    function startTurnTimerIfNeeded() {
+      stopTurnTimer();
+      if (!state.timerEnabled || state.phase !== "active") return;
+      const step = currentStep();
+      if (!step || step.side !== state.playerSide) return;
+
+      state.countdown = step.type === "ban" ? 30 : 45;
+      const badge = document.getElementById("countdownBadge");
+      badge.textContent = `${state.countdown}s`;
+      badge.classList.remove("hidden");
+
+      state.countdownInterval = setInterval(() => {
+        state.countdown--;
+        badge.textContent = `${Math.max(0, state.countdown)}s`;
+        if (state.countdown <= 0) {
+          stopTurnTimer();
+          const top = getTopRecommendations(step.side, step.type, 1, "coach")[0];
+          if (top) {
+            showToast(`倒计时结束，系统已自动为你${step.type === "ban" ? "禁用" : "选择"}「${top.hero.name}」`);
+            executeStepForSide(step.side, step.type, top.hero, "超时系统兜底");
+          }
+        }
+      }, 1000);
+    }
+
+    function startMatch() {
+      clearTimeout(state.aiTimer);
+      stopTurnTimer();
+      state.blueBans = [];
+      state.redBans = [];
+      state.bluePicks = [];
+      state.redPicks = [];
+      state.swapSelection = null;
+      state.stepIndex = 0;
+      state.pendingBlindBans = [];
+      state.pendingPeakPicks = [];
+      document.getElementById("nextGameBtn").classList.add("hidden");
+      document.getElementById("bpGradeCard").classList.add("hidden");
+
+      if (isPeakBlindGame()) {
+        state.phase = "peak_blind";
+        addLog(`第 7 局「巅峰对决」开启！全局BP限制已解除，请盲选 5 位英雄后同时揭晓。`, "gold");
+      } else if (state.mode === "RANKED_10BAN") {
+        state.phase = "blind_ban";
+        addLog(`排位/巅峰赛 10Ban 开启：请选择最多 5 位禁用英雄后提交（AI 将同步盲禁 5 位）。`, "gold");
+      } else {
+        state.phase = "active";
+        addLog(`第 ${state.gameNumber} 局 KPL 全局 BP 开始，进入第一阶段禁用。`, "gold");
+        maybeTriggerAI();
+        startTurnTimerIfNeeded();
+      }
+      renderAll();
+    }
+
+    function maybeTriggerAI() {
+      const step = currentStep();
+      if (!step) return;
+      if (step.side !== state.playerSide) {
+        clearTimeout(state.aiTimer);
+        state.aiTimer = setTimeout(() => {
+          executeStepForSide(step.side, step.type);
+        }, 520);
+      }
+    }
+
+    function executeStepForSide(side, type, chosenHero = null, customReason = "") {
+      stopTurnTimer();
+      let hero = chosenHero;
+      let reason = customReason;
+      if (!hero) {
+        // 从 Top 2 中微调随机性（在分差极接近时避免千篇一律）
+        const recs = getTopRecommendations(side, type, 2, state.aiStyle);
+        const rec = (recs.length > 1 && Math.abs(recs[0].score - recs[1].score) < 1.2 && Math.random() < 0.35) ? recs[1] : recs[0];
+        if (rec) {
+          hero = rec.hero;
+          reason = rec.reason;
+        }
+      }
+      if (!hero) return;
+
+      if (type === "ban") {
+        if (side === "blue") state.blueBans.push(hero);
+        else state.redBans.push(hero);
+      } else {
+        if (side === "blue") state.bluePicks.push(hero);
+        else state.redPicks.push(hero);
+      }
+
+      const actor = side === state.playerSide ? "玩家" : (state.aiStyle === "coach" ? "AI教练" : "路人AI");
+      const sideText = side === "blue" ? "蓝方" : "红方";
+      const actText = type === "ban" ? "禁用" : "选择";
+      addLog(`[${sideText} · ${actor}] ${actText}了「${hero.name}」${reason ? " — " + reason : ""}`, side);
+
+      state.stepIndex++;
+      if (state.stepIndex >= activeSteps().length) {
+        finishGame();
+      } else {
+        renderAll();
+        maybeTriggerAI();
+        startTurnTimerIfNeeded();
+      }
+    }
+
+    function renderBPGradeReport() {
+      const card = document.getElementById("bpGradeCard");
+      const playerGrade = calculateBPGrade(state.playerSide);
+      const aiSide = state.playerSide === "blue" ? "red" : "blue";
+      const aiGrade = calculateBPGrade(aiSide);
+
+      document.getElementById("gradeBadge").textContent = playerGrade.tier;
+      document.getElementById("playerGradeScore").textContent = `${playerGrade.total} 分`;
+      document.getElementById("aiGradeScore").textContent = `${aiGrade.total} 分 (${aiGrade.tier})`;
+
+      let comment = "";
+      if (playerGrade.tier === "S") comment = `BP 完美！阵容结构扎实且与版本高度契合（预测胜率 ${playerGrade.winPct}%），抓住了对手破绽。`;
+      else if (playerGrade.tier === "A") comment = `BP 优秀，分路完整且具备明确赢点（预测胜率 ${playerGrade.winPct}%），细节微调即可碾压。`;
+      else if (playerGrade.tier === "B") comment = `BP 中规中矩（预测胜率 ${playerGrade.winPct}%），部分对位或前排坦度存在一定压力。`;
+      else comment = `BP 存在明显隐患（预测胜率 ${playerGrade.winPct}%）：${playerGrade.ev.warnings.join("；") || "被对手克制较严重"}。`;
+
+      document.getElementById("gradeSummaryText").textContent = comment;
+      document.getElementById("gradeBreakdown").innerHTML = `
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-slate-400">版本优先级 (满分25)</div>
+          <div class="text-base font-bold text-amber-300 mt-0.5">${playerGrade.metaPts}</div>
+        </div>
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-slate-400">结构完整度 (满分30)</div>
+          <div class="text-base font-bold text-sky-300 mt-0.5">${playerGrade.structPts}</div>
+        </div>
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-slate-400">体系协同 (满分20)</div>
+          <div class="text-base font-bold text-emerald-300 mt-0.5">${playerGrade.synPts}</div>
+        </div>
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-slate-400">对位反制 (满分25)</div>
+          <div class="text-base font-bold text-rose-300 mt-0.5">${playerGrade.ctrPts}</div>
+        </div>
+      `;
+      card.classList.remove("hidden");
+    }
+
+    function finishGame() {
+      stopTurnTimer();
+      state.phase = "finished";
+      if (isGlobalBP() && !isPeakBlindGame()) {
+        state.bluePicks.forEach(h => state.blueUsedIds.add(String(h.id)));
+        state.redPicks.forEach(h => state.redUsedIds.add(String(h.id)));
+      }
+      const res = evaluateMatchup(state.bluePicks, state.redPicks);
+      const bPct = (res.blueProb * 100).toFixed(1);
+      const rPct = (res.redProb * 100).toFixed(1);
+
+      state.matchHistory.push({
+        gameNumber: state.gameNumber,
+        isPeak: isPeakBlindGame(),
+        blueBans: state.blueBans.map(h => h.name),
+        redBans: state.redBans.map(h => h.name),
+        bluePicks: state.bluePicks.map(h => h.name),
+        redPicks: state.redPicks.map(h => h.name),
+        bluePct: bPct,
+        redPct: rPct
+      });
+
+      addLog(`本局 BP 结束！最终预测胜率：蓝方 ${bPct}% vs 红方 ${rPct}%。`, "gold");
+      const maxGames = state.mode === "KPL_BO7" ? 7 : (state.mode === "KPL_BO5" ? 5 : 1);
+      if (state.gameNumber < maxGames) {
+        document.getElementById("nextGameBtn").classList.remove("hidden");
+      }
+      renderAll();
+      renderBPGradeReport();
+    }
+
+    function handleHeroClick(hero) {
+      if (state.phase === "finished") {
+        showToast("本局 BP 已结束，请点击“进入下一局”或“重置系列赛”。");
+        return;
+      }
+      if (state.phase === "blind_ban") {
+        const idx = state.pendingBlindBans.findIndex(h => String(h.id) === String(hero.id));
+        if (idx >= 0) state.pendingBlindBans.splice(idx, 1);
+        else {
+          if (state.pendingBlindBans.length >= 5) {
+            showToast("最多只能选择 5 个禁用英雄，点击确认即可进入选人。");
+            return;
+          }
+          state.pendingBlindBans.push(hero);
+        }
+        renderAll();
+        return;
+      }
+      if (state.phase === "peak_blind") {
+        const idx = state.pendingPeakPicks.findIndex(h => String(h.id) === String(hero.id));
+        if (idx >= 0) state.pendingPeakPicks.splice(idx, 1);
+        else {
+          if (state.pendingPeakPicks.length >= 5) {
+            showToast("巅峰对决最多盲选 5 个英雄。");
+            return;
+          }
+          state.pendingPeakPicks.push(hero);
+        }
+        renderAll();
+        return;
+      }
+
+      const step = currentStep();
+      if (!step) return;
+      if (step.side !== state.playerSide) {
+        showToast("当前是 AI 回合，请稍候...");
+        return;
+      }
+      if (isHeroLockedForSide(hero.id, state.playerSide)) {
+        showToast(`「${hero.name}」已被禁用、选中或在本方全局BP中锁定。`);
+        return;
+      }
+      executeStepForSide(step.side, step.type, hero);
+    }
+
+    function handleSlotSwap(side, idx) {
+      const picks = side === "blue" ? state.bluePicks : state.redPicks;
+      if (!picks[idx]) return;
+      if (!state.swapSelection) {
+        state.swapSelection = { side, idx };
+        renderSideSlots(side);
+        return;
+      }
+      if (state.swapSelection.side !== side) {
+        state.swapSelection = { side, idx };
+        renderSideSlots("blue");
+        renderSideSlots("red");
+        return;
+      }
+      const prevIdx = state.swapSelection.idx;
+      if (prevIdx !== idx) {
+        const temp = picks[prevIdx];
+        picks[prevIdx] = picks[idx];
+        picks[idx] = temp;
+        showToast(`已交换 ${picks[idx].name} 与 ${picks[prevIdx].name} 的楼层站位`);
+      }
+      state.swapSelection = null;
+      renderAll();
+    }
+
+    function handleSpecialConfirm() {
+      if (state.phase === "blind_ban") {
+        const playerBans = [...state.pendingBlindBans];
+        const aiBans = [...state.heroes].sort((a, b) => metaScore(b) - metaScore(a)).slice(0, 5);
+        if (state.playerSide === "blue") {
+          state.blueBans = playerBans;
+          state.redBans = aiBans;
+        } else {
+          state.redBans = playerBans;
+          state.blueBans = aiBans;
+        }
+        addLog(`盲禁揭晓！蓝方禁用：${state.blueBans.map(h => h.name).join("、") || "无"}；红方禁用：${state.redBans.map(h => h.name).join("、")}`, "gold");
+        state.pendingBlindBans = [];
+        state.phase = "active";
+        state.stepIndex = 0;
+        renderAll();
+        maybeTriggerAI();
+        startTurnTimerIfNeeded();
+      } else if (state.phase === "peak_blind") {
+        if (state.pendingPeakPicks.length < 5) {
+          showToast("巅峰对决需要选满 5 个不同英雄！");
+          return;
+        }
+        const aiPicks = [];
+        ["对抗路", "打野", "中路", "发育路", "游走"].forEach(role => {
+          const bestForRole = state.heroes
+            .filter(h => !aiPicks.some(p => p.id === h.id) && h.primary_role === role)
+            .sort((a, b) => metaScore(b) - metaScore(a))[0];
+          if (bestForRole) aiPicks.push(bestForRole);
+        });
+        if (state.playerSide === "blue") {
+          state.bluePicks = [...state.pendingPeakPicks];
+          state.redPicks = aiPicks;
+        } else {
+          state.redPicks = [...state.pendingPeakPicks];
+          state.bluePicks = aiPicks;
+        }
+        addLog(`巅峰对决阵容同时揭晓！`, "gold");
+        finishGame();
+      }
+    }
+
+    // ====== 6. 渲染函数 ======
+    function avatarHTML(h, sizeClass = "w-9 h-9") {
+      const url = h.avatar_url || "";
+      if (!url) {
+        return `
+          <div class="${sizeClass} rounded-lg overflow-hidden bg-slate-800 border border-amber-500/30 shrink-0 flex items-center justify-center bg-gradient-to-br from-slate-700 to-slate-900 text-xs font-bold text-amber-300">
+            ${h.name.slice(0, 1)}
+          </div>
+        `;
+      }
+      return `
+        <div class="${sizeClass} rounded-lg overflow-hidden bg-slate-800 border border-amber-500/30 shrink-0 relative flex items-center justify-center">
+          <img src="${url}" referrerpolicy="no-referrer" alt="${h.name}" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+          <div style="display:none" class="w-full h-full items-center justify-center bg-gradient-to-br from-slate-700 to-slate-900 text-xs font-bold text-amber-300">${h.name.slice(0, 1)}</div>
+        </div>
+      `;
+    }
+
+    function renderSideSlots(side) {
+      const bans = side === "blue" ? state.blueBans : state.redBans;
+      const picks = side === "blue" ? state.bluePicks : state.redPicks;
+      const banContainer = document.getElementById(side === "blue" ? "blueBans" : "redBans");
+      const pickContainer = document.getElementById(side === "blue" ? "bluePicks" : "redPicks");
+      const step = currentStep();
+
+      let banHtml = "";
+      const displayBans = (state.phase === "blind_ban" && side === state.playerSide) ? state.pendingBlindBans : bans;
+      for (let i = 0; i < 5; i++) {
+        const h = displayBans[i];
+        const isCurrent = step && step.side === side && step.type === "ban" && i === bans.length;
+        const ring = isCurrent ? (side === "blue" ? "slot-active-blue" : "slot-active-red") : "";
+        if (h) {
+          banHtml += `
+            <div class="anim-ban aspect-square rounded-lg bg-slate-950 border border-rose-500/40 relative overflow-hidden flex items-center justify-center ${ring}" title="已禁用：${h.name}">
+              ${avatarHTML(h, "w-full h-full opacity-45 grayscale")}
+              <span class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-rose-300 bg-slate-950/60">${h.name.slice(0, 3)}</span>
+            </div>
+          `;
+        } else {
+          banHtml += `<div class="aspect-square rounded-lg bg-slate-950/60 border border-dashed border-slate-700 flex items-center justify-center text-[10px] text-slate-600 ${ring}">B${i + 1}</div>`;
+        }
+      }
+      banContainer.innerHTML = banHtml;
+
+      let pickHtml = "";
+      const displayPicks = (state.phase === "peak_blind" && side === state.playerSide) ? state.pendingPeakPicks : picks;
+      for (let i = 0; i < 5; i++) {
+        const h = displayPicks[i];
+        const isCurrent = step && step.side === side && step.type === "pick" && i === picks.length;
+        const isSwapSel = state.swapSelection && state.swapSelection.side === side && state.swapSelection.idx === i;
+        const ring = isSwapSel ? "slot-active-gold" : (isCurrent ? (side === "blue" ? "slot-active-blue" : "slot-active-red") : "");
+        if (h) {
+          const rBadge = ROLE_BADGE_COLORS[h.primary_role] || "text-slate-300 bg-slate-800 border-slate-700";
+          pickHtml += `
+            <button type="button" data-slot-side="${side}" data-slot-idx="${i}" class="anim-pick pick-slot w-full text-left flex items-center gap-2.5 p-2 rounded-xl bg-slate-950/85 border border-amber-500/25 hover:border-amber-400/70 transition ${ring}">
+              ${avatarHTML(h, "w-10 h-10")}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-xs font-bold text-white truncate">${h.name}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">${h.meta?.tier || "T1"}</span>
+                </div>
+                <div class="mt-0.5 flex items-center gap-1">
+                  <span class="text-[10px] px-1.5 py-0.2 rounded border ${rBadge}">${h.primary_role}</span>
+                </div>
+              </div>
+            </button>
+          `;
+        } else {
+          pickHtml += `
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/40 border border-dashed border-slate-800 text-xs text-slate-600 ${ring}">
+              <span>${i + 1} 楼待选</span>
+              <span>${isCurrent ? "正在选择..." : "空位"}</span>
+            </div>
+          `;
+        }
+      }
+      pickContainer.innerHTML = pickHtml;
+
+      const usedSet = side === "blue" ? state.blueUsedIds : state.redUsedIds;
+      const usedWrap = document.getElementById(side === "blue" ? "blueGlobalUsedWrap" : "redGlobalUsedWrap");
+      const usedCountEl = document.getElementById(side === "blue" ? "blueUsedCount" : "redUsedCount");
+      const usedTagsEl = document.getElementById(side === "blue" ? "blueUsedTags" : "redUsedTags");
+      if (isGlobalBP() && usedSet.size > 0) {
+        usedWrap.classList.remove("hidden");
+        usedCountEl.textContent = usedSet.size;
+        const m = heroMap();
+        usedTagsEl.innerHTML = Array.from(usedSet)
+          .map(id => `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] line-through">${m.get(id)?.name || id}</span>`)
+          .join("");
+      } else {
+        usedWrap.classList.add("hidden");
+      }
+    }
+
+    function renderHeroGrid() {
+      const grid = document.getElementById("heroGrid");
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = state.heroes.filter(h => {
+        const roleMatch = state.roleFilter === "全部" || h.primary_role === state.roleFilter || (h.roles || []).includes(state.roleFilter);
+        const qMatch = !q || h.name.toLowerCase().includes(q) || (h.tags || []).some(t => t.toLowerCase().includes(q));
+        return roleMatch && qMatch;
+      });
+
+      const step = currentStep();
+      const checkSide = step ? step.side : state.playerSide;
+
+      const recRankMap = new Map();
+      if (state.coachAssist && step && step.side === state.playerSide) {
+        getTopRecommendations(step.side, step.type, 3, "coach").forEach((r, idx) => {
+          recRankMap.set(String(r.hero.id), idx + 1);
+        });
+      }
+
+      grid.innerHTML = filtered.map(h => {
+        const id = String(h.id);
+        const locked = (state.phase === "active") ? isHeroLockedForSide(id, checkSide) : false;
+        const selectedBlind = (state.phase === "blind_ban" && state.pendingBlindBans.some(x => String(x.id) === id)) ||
+                              (state.phase === "peak_blind" && state.pendingPeakPicks.some(x => String(x.id) === id));
+        const wrPct = ((h.meta?.win_rate ?? 0.5) * 100).toFixed(1);
+        const tierColor = h.meta?.tier === "T0" ? "text-amber-300 bg-amber-500/20" : "text-slate-300 bg-slate-800";
+        const recRank = recRankMap.get(id);
+
+        return `
+          <button type="button" data-hero-id="${id}" ${locked ? "disabled" : ""}
+            class="hero-card relative text-left p-2 rounded-xl border transition-all duration-150 flex flex-col gap-1.5 ${
+              selectedBlind
+                ? "bg-amber-500/20 border-amber-400 slot-active-gold"
+                : locked
+                  ? "bg-slate-950/40 border-slate-800/60 opacity-35 cursor-not-allowed"
+                  : recRank
+                    ? "bg-amber-950/35 border-amber-400/80 hover:scale-[1.03] hover:bg-slate-800/90 cursor-pointer"
+                    : "bg-slate-950/85 border-slate-800 hover:border-amber-400/70 hover:scale-[1.03] hover:bg-slate-800/80 cursor-pointer"
+            }">
+            ${recRank ? `<span class="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-extrabold shadow">推荐#${recRank}</span>` : ""}
+            <div class="flex items-center gap-2">
+              ${avatarHTML(h, "w-9 h-9")}
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-slate-100 truncate">${h.name}</div>
+                <div class="text-[10px] text-slate-400 truncate">${h.primary_role}</div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="px-1.5 py-0.5 rounded font-semibold ${tierColor}">${h.meta?.tier || "T2"}</span>
+              <span class="text-slate-400">胜率 ${wrPct}%</span>
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderRadarChart() {
+      const canvas = document.getElementById("radarChart");
+      if (!canvas || typeof Chart === "undefined") return;
+
+      const blueData = computeTeamRadar(state.bluePicks);
+      const redData = computeTeamRadar(state.redPicks);
+
+      if (!radarInstance) {
+        radarInstance = new Chart(canvas.getContext("2d"), {
+          type: "radar",
+          data: {
+            labels: ["前排坦度", "控制开团", "前期节奏", "后期上限", "清线消耗"],
+            datasets: [
+              {
+                label: "蓝方",
+                data: blueData,
+                borderColor: "#3b82f6",
+                backgroundColor: "rgba(59, 130, 246, 0.22)",
+                borderWidth: 2,
+                pointRadius: 3
+              },
+              {
+                label: "红方",
+                data: redData,
+                borderColor: "#ef4444",
+                backgroundColor: "rgba(239, 68, 68, 0.22)",
+                borderWidth: 2,
+                pointRadius: 3
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              r: {
+                min: 0,
+                max: 100,
+                ticks: { display: false, stepSize: 25 },
+                grid: { color: "rgba(212, 175, 55, 0.16)" },
+                angleLines: { color: "rgba(212, 175, 55, 0.16)" },
+                pointLabels: { color: "#cbd5e1", font: { size: 11 } }
+              }
+            },
+            plugins: {
+              legend: { labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } } }
+            }
+          }
+        });
+      } else {
+        radarInstance.data.datasets[0].data = blueData;
+        radarInstance.data.datasets[1].data = redData;
+        radarInstance.update();
+      }
+    }
+
+    function renderWinAndDiagnosis() {
+      const res = evaluateMatchup(state.bluePicks, state.redPicks);
+      const bPct = (res.blueProb * 100).toFixed(1);
+      const rPct = (res.redProb * 100).toFixed(1);
+
+      document.getElementById("blueWinPct").textContent = `${bPct}%`;
+      document.getElementById("redWinPct").textContent = `${rPct}%`;
+      document.getElementById("winBarBlue").style.width = `${bPct}%`;
+      document.getElementById("winBarRed").style.width = `${rPct}%`;
+      document.getElementById("blueScoreText").textContent = `战力 ${res.bEval.total.toFixed(1)}`;
+      document.getElementById("redScoreText").textContent = `战力 ${res.rEval.total.toFixed(1)}`;
+
+      document.getElementById("blueLabel").textContent = state.playerSide === "blue" ? "蓝方（玩家）" : "蓝方（AI）";
+      document.getElementById("redLabel").textContent = state.playerSide === "red" ? "红方（玩家）" : "红方（AI）";
+
+      const formatDiag = (ev, cNotes) => {
+        const lines = [];
+        if (ev.synNotes.length) lines.push(`<div class="text-emerald-400">✦ 协同：${ev.synNotes.join("；")}</div>`);
+        if (cNotes.length) lines.push(`<div class="text-sky-400">⚔ 克制：${cNotes.join("；")}</div>`);
+        if (ev.warnings.length) lines.push(`<div class="text-amber-400">⚠ 短板：${ev.warnings.join("；")}</div>`);
+        if (!lines.length) return `<div class="text-slate-500">当前阵容暂无明显短板或特定联动。</div>`;
+        return lines.join("");
+      };
+
+      document.getElementById("blueDiagnosis").innerHTML = state.bluePicks.length ? formatDiag(res.bEval, res.blueCounterNotes) : "尚未选人";
+      document.getElementById("redDiagnosis").innerHTML = state.redPicks.length ? formatDiag(res.rEval, res.redCounterNotes) : "尚未选人";
+      renderRadarChart();
+    }
+
+    function renderHistory() {
+      const sec = document.getElementById("historySection");
+      const listEl = document.getElementById("historyList");
+      const countEl = document.getElementById("historyCountText");
+      if (!state.matchHistory.length) {
+        sec.classList.add("hidden");
+        return;
+      }
+      sec.classList.remove("hidden");
+      countEl.textContent = `已完成 ${state.matchHistory.length} 局`;
+      listEl.innerHTML = state.matchHistory.map(g => `
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs space-y-1.5">
+          <div class="flex items-center justify-between font-bold">
+            <span class="text-amber-300">${g.isPeak ? "第 7 局 · 巅峰对决" : `第 ${g.gameNumber} 局`}</span>
+            <span><span class="text-blue-300">蓝 ${g.bluePct}%</span> vs <span class="text-rose-300">红 ${g.redPct}%</span></span>
+          </div>
+          <div class="text-slate-400">蓝方选：${g.bluePicks.join("、")}</div>
+          <div class="text-slate-400">红方选：${g.redPicks.join("、")}</div>
+          ${g.blueBans.length || g.redBans.length ? `<div class="text-[11px] text-slate-500">Ban：蓝[${g.blueBans.join("、")}] / 红[${g.redBans.join("、")}]</div>` : ""}
+        </div>
+      `).join("");
+    }
+
+    function renderStatusBanner() {
+      document.getElementById("gameBadge").textContent = isPeakBlindGame() ? "第 7 局 · 巅峰对决" : `第 ${state.gameNumber} 局`;
+      document.getElementById("poolBadge").textContent = `英雄池：${state.heroes.length} 位`;
+
+      const banner = document.getElementById("turnBanner");
+      const specialWrap = document.getElementById("specialActionBanner");
+      const specialText = document.getElementById("specialActionText");
+      specialWrap.classList.add("hidden");
+
+      if (state.phase === "blind_ban") {
+        banner.textContent = "排位/巅峰 10Ban 盲禁阶段";
+        banner.className = "text-xs sm:text-sm font-bold px-3.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+        specialWrap.classList.remove("hidden");
+        specialText.textContent = `请点击下方英雄选择要禁用的目标（已选 ${state.pendingBlindBans.length}/5 位），选好后点击确认。`;
+      } else if (state.phase === "peak_blind") {
+        banner.textContent = "巅峰对决 · 盲选 5 人阵容";
+        banner.className = "text-xs sm:text-sm font-bold px-3.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+        specialWrap.classList.remove("hidden");
+        specialText.textContent = `已解除全局BP限制！请盲选 5 位出战英雄（已选 ${state.pendingPeakPicks.length}/5 位）。`;
+      } else if (state.phase === "finished") {
+        banner.textContent = "本局 BP 已完成";
+        banner.className = "text-xs sm:text-sm font-bold px-3.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+      } else {
+        const step = currentStep();
+        if (step) {
+          const who = step.side === state.playerSide ? "你的回合" : "AI 思考中...";
+          banner.textContent = `${step.label}（${who}）`;
+          banner.className = step.side === "blue"
+            ? "text-xs sm:text-sm font-bold px-3.5 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30"
+            : "text-xs sm:text-sm font-bold px-3.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30";
+        }
+      }
+    }
+
+    function renderLogs() {
+      const el = document.getElementById("coachLog");
+      el.innerHTML = state.logs.map(item => {
+        const color = item.tone === "blue" ? "text-blue-300" : (item.tone === "red" ? "text-rose-300" : (item.tone === "gold" ? "text-amber-300 font-semibold" : "text-slate-300"));
+        return `<div class="${color}"><span class="text-slate-500 mr-1.5">[${item.time}]</span>${item.text}</div>`;
+      }).join("");
+    }
+
+    function renderAll() {
+      renderStatusBanner();
+      renderSideSlots("blue");
+      renderSideSlots("red");
+      renderHeroGrid();
+      renderWinAndDiagnosis();
+      renderHistory();
+    }
+
+    // ====== 7. 数据编辑器弹窗 ======
+    function populateEditorSelect() {
+      const sel = document.getElementById("editorHeroSelect");
+      sel.innerHTML = state.heroes.map((h, i) => `<option value="${i}">${h.name}（${h.primary_role} · ID:${h.id}）</option>`).join("");
+      loadHeroIntoEditor(0);
+    }
+
+    function loadHeroIntoEditor(index) {
+      const h = state.heroes[index];
+      if (!h) return;
+      document.getElementById("editorIdInput").value = h.id;
+      document.getElementById("editorRoleSelect").value = h.primary_role;
+      document.getElementById("editorTierSelect").value = h.meta?.tier || "T1";
+      document.getElementById("editorWrInput").value = (h.meta?.win_rate ?? 0.5).toFixed(3);
+    }
+
+    // ====== 8. 事件绑定 ======
+    document.getElementById("heroGrid").addEventListener("click", e => {
+      const btn = e.target.closest(".hero-card");
+      if (!btn || btn.disabled) return;
+      const hero = heroMap().get(btn.dataset.heroId);
+      if (hero) handleHeroClick(hero);
+    });
+
+    ["bluePicks", "redPicks"].forEach(cid => {
+      document.getElementById(cid).addEventListener("click", e => {
+        const slot = e.target.closest(".pick-slot");
+        if (!slot) return;
+        handleSlotSwap(slot.dataset.slotSide, Number(slot.dataset.slotIdx));
+      });
+    });
+
+    document.getElementById("roleTabs").addEventListener("click", e => {
+      const btn = e.target.closest(".role-tab");
+      if (!btn) return;
+      state.roleFilter = btn.dataset.role;
+      document.querySelectorAll(".role-tab").forEach(b => {
+        const active = b.dataset.role === state.roleFilter;
+        b.className = `role-tab px-2.5 py-1 rounded-lg text-xs font-bold ${active ? "bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow" : "bg-slate-800/90 text-slate-300 hover:bg-slate-700"}`;
+      });
+      renderHeroGrid();
+    });
+
+    document.getElementById("searchInput").addEventListener("input", e => {
+      state.searchQuery = e.target.value;
+      renderHeroGrid();
+    });
+
+    document.getElementById("modeSelect").addEventListener("change", e => {
+      state.mode = e.target.value;
+      state.gameNumber = 1;
+      state.blueUsedIds.clear();
+      state.redUsedIds.clear();
+      state.matchHistory = [];
+      state.logs = [];
+      startMatch();
+    });
+
+    document.getElementById("sideSelect").addEventListener("change", e => {
+      state.playerSide = e.target.value;
+      state.gameNumber = 1;
+      state.blueUsedIds.clear();
+      state.redUsedIds.clear();
+      state.matchHistory = [];
+      state.logs = [];
+      startMatch();
+    });
+
+    document.getElementById("aiStyleSelect").addEventListener("change", e => {
+      state.aiStyle = e.target.value;
+      showToast(`AI 策略已切换为：${state.aiStyle === "coach" ? "KPL教练流(会变阵)" : "路人王流"}`);
+    });
+
+    document.getElementById("toggleCoachAssistBtn").addEventListener("click", e => {
+      state.coachAssist = !state.coachAssist;
+      e.target.textContent = `教练推荐: ${state.coachAssist ? "开" : "关"}`;
+      e.target.className = state.coachAssist
+        ? "bg-amber-500 text-slate-950 font-bold border border-amber-400 text-xs rounded-lg px-2.5 py-1.5 transition"
+        : "bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200 transition";
+      renderHeroGrid();
+    });
+
+    document.getElementById("toggleTimerBtn").addEventListener("click", e => {
+      state.timerEnabled = !state.timerEnabled;
+      e.target.textContent = `倒计时: ${state.timerEnabled ? "开" : "关"}`;
+      e.target.className = state.timerEnabled
+        ? "bg-rose-500/20 text-rose-300 font-bold border border-rose-500/40 text-xs rounded-lg px-2.5 py-1.5 transition"
+        : "bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200 transition";
+      if (state.timerEnabled) startTurnTimerIfNeeded();
+      else stopTurnTimer();
+    });
+
+    document.getElementById("specialConfirmBtn").addEventListener("click", handleSpecialConfirm);
+
+    document.getElementById("nextGameBtn").addEventListener("click", () => {
+      state.gameNumber++;
+      startMatch();
+    });
+
+    document.getElementById("resetMatchBtn").addEventListener("click", () => {
+      state.gameNumber = 1;
+      state.blueUsedIds.clear();
+      state.redUsedIds.clear();
+      state.matchHistory = [];
+      state.logs = [];
+      startMatch();
+    });
+
+    document.getElementById("jsonFileInput").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const list = Array.isArray(parsed) ? parsed : parsed.heroes;
+          if (!Array.isArray(list) || !list.length) throw new Error("格式无效");
+          state.heroes = list;
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch (err) {}
+          state.gameNumber = 1;
+          state.blueUsedIds.clear();
+          state.redUsedIds.clear();
+          state.matchHistory = [];
+          state.logs = [];
+          showToast(`成功导入 ${list.length} 位英雄并保存！`);
+          startMatch();
+        } catch (err) {
+          showToast("JSON 解析失败，请确认文件为 heroes_all.json 或 heroes 数组格式。");
+        }
+      };
+      reader.readAsText(file, "utf-8");
+      e.target.value = "";
+    });
+
+    document.getElementById("openEditorBtn").addEventListener("click", () => {
+      populateEditorSelect();
+      document.getElementById("editorModal").classList.remove("hidden");
+    });
+
+    document.getElementById("closeEditorBtn").addEventListener("click", () => {
+      document.getElementById("editorModal").classList.add("hidden");
+    });
+
+    document.getElementById("editorHeroSelect").addEventListener("change", e => {
+      loadHeroIntoEditor(Number(e.target.value));
+    });
+
+    document.getElementById("saveEditorBtn").addEventListener("click", () => {
+      const idx = Number(document.getElementById("editorHeroSelect").value);
+      const h = state.heroes[idx];
+      if (!h) return;
+      const newId = document.getElementById("editorIdInput").value.trim();
+      const newRole = document.getElementById("editorRoleSelect").value;
+      const newTier = document.getElementById("editorTierSelect").value;
+      const newWr = Math.min(0.75, Math.max(0.30, parseFloat(document.getElementById("editorWrInput").value) || 0.5));
+
+      if (newId) {
+        h.id = newId;
+        h.avatar_url = `https://game.gtimg.cn/images/yxzj/img201606/heroimg/${newId}/${newId}.jpg`;
+      }
+      h.primary_role = newRole;
+      h.roles = [newRole];
+      h.meta = h.meta || {};
+      h.meta.tier = newTier;
+      h.meta.win_rate = newWr;
+
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.heroes)); } catch (err) {}
+      document.getElementById("editorModal").classList.add("hidden");
+      showToast(`已更新「${h.name}」的数据并保存到本地！`);
+      renderAll();
+    });
+
+    document.getElementById("restoreDefaultsBtn").addEventListener("click", () => {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (err) {}
+      state.heroes = JSON.parse(JSON.stringify(DEFAULT_HEROES));
+      document.getElementById("editorModal").classList.add("hidden");
+      showToast("已恢复默认 133 位全英雄数据！");
+      renderAll();
+    });
+
+    window.addEventListener("load", () => {
+      startMatch();
+    });
+  </script>
+</body>
+</html>
