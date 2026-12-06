@@ -7,18 +7,60 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-      background: radial-gradient(circle at 20% 0%, rgba(212, 175, 55, 0.12), transparent 40%),
-                  radial-gradient(circle at 80% 0%, rgba(59, 130, 246, 0.12), transparent 42%),
-                  #060a15;
+      background:
+        radial-gradient(ellipse 55% 35% at 15% 0%, rgba(37, 99, 235, 0.22), transparent 65%),
+        radial-gradient(ellipse 55% 35% at 85% 0%, rgba(225, 29, 72, 0.20), transparent 65%),
+        radial-gradient(ellipse 40% 25% at 50% 8%, rgba(245, 196, 81, 0.14), transparent 70%),
+        repeating-linear-gradient(135deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 28px),
+        #050814;
       color: #e2e8f0;
     }
     .hok-panel {
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(9, 14, 28, 0.96));
-      border: 1px solid rgba(212, 175, 55, 0.25);
-      box-shadow: inset 0 1px 0 rgba(251, 191, 36, 0.12), 0 10px 30px rgba(0, 0, 0, 0.45);
+      position: relative;
+      background: linear-gradient(165deg, rgba(17, 25, 48, 0.93), rgba(8, 12, 26, 0.97));
+      border: 1px solid rgba(245, 196, 81, 0.28);
+      box-shadow:
+        inset 0 1px 0 rgba(253, 224, 71, 0.16),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.6),
+        0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+    .hok-panel::before,
+    .hok-panel::after {
+      content: "";
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      pointer-events: none;
+      border-color: rgba(251, 191, 36, 0.65);
+    }
+    .hok-panel::before {
+      top: -1px; left: -1px;
+      border-top: 2px solid; border-left: 2px solid;
+      border-top-left-radius: 10px;
+    }
+    .hok-panel::after {
+      bottom: -1px; right: -1px;
+      border-bottom: 2px solid; border-right: 2px solid;
+      border-bottom-right-radius: 10px;
+    }
+    .hok-vs-diamond {
+      transform: rotate(45deg);
+      background: linear-gradient(135deg, #fde68a, #d97706);
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.55);
+    }
+    .hok-vs-diamond > span {
+      transform: rotate(-45deg);
+    }
+    .hok-banner-blue {
+      background: linear-gradient(90deg, rgba(30, 58, 138, 0.55) 0%, rgba(15, 23, 42, 0.92) 70%);
+      border-left: 3px solid #38bdf8;
+    }
+    .hok-banner-red {
+      background: linear-gradient(270deg, rgba(136, 19, 55, 0.55) 0%, rgba(15, 23, 42, 0.92) 70%);
+      border-right: 3px solid #fb7185;
     }
     .hok-gold-text {
       background: linear-gradient(90deg, #fde68a, #f59e0b, #fbbf24);
@@ -82,7 +124,6 @@
         </div>
         <div>
           <h1 class="text-base sm:text-lg font-extrabold hok-gold-text leading-tight tracking-wide">王者荣耀模拟 BP 平台</h1>
-          <p class="text-[11px] text-slate-400">玄金殿堂版 · 2026 KPL 数据驱动 · 智能变阵与赛后评分</p>
         </div>
       </div>
 
@@ -135,33 +176,40 @@
 
   <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 flex flex-col gap-4">
 
-    <!-- 实时胜率预测条 & 当前行动状态 -->
-    <section class="hok-panel rounded-2xl p-3 sm:p-4">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+    <!-- KPL 直播级实时胜率对决条 -->
+    <section class="hok-panel rounded-2xl p-3.5 sm:p-5 overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex items-center gap-2">
-          <span id="gameBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">第 1 局</span>
-          <span id="poolBadge" class="text-xs text-slate-400">英雄池：133 位</span>
+          <span id="gameBadge" class="px-3 py-0.5 rounded-md text-xs font-extrabold tracking-wider bg-gradient-to-r from-amber-500/25 to-orange-500/20 text-amber-300 border border-amber-400/50">第 1 局</span>
+          <span id="poolBadge" class="text-xs text-slate-400">全英雄池：133 位</span>
         </div>
         <div class="flex items-center gap-2">
-          <span id="countdownBadge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">30s</span>
-          <div id="turnBanner" class="text-xs sm:text-sm font-bold px-3.5 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">
+          <span id="countdownBadge" class="hidden px-2.5 py-0.5 rounded-md text-xs font-black bg-rose-500/25 text-rose-200 border border-rose-400/50 animate-pulse">30s</span>
+          <div id="turnBanner" class="text-xs sm:text-sm font-extrabold tracking-wide px-4 py-1 rounded-md bg-blue-500/20 text-blue-200 border border-blue-400/40 shadow">
             等待开始...
           </div>
         </div>
       </div>
 
-      <div class="flex items-center gap-3">
-        <div class="w-24 text-left">
-          <div class="text-xs text-blue-400 font-semibold" id="blueLabel">蓝方（玩家）</div>
-          <div class="text-xl sm:text-2xl font-black text-blue-300" id="blueWinPct">50.0%</div>
+      <div class="relative flex items-center gap-3 sm:gap-4">
+        <div class="w-24 sm:w-28 text-left">
+          <div class="text-[11px] text-cyan-300 font-bold tracking-wide" id="blueLabel">蓝方（玩家）</div>
+          <div class="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-blue-400" id="blueWinPct">50.0%</div>
         </div>
-        <div class="flex-1 h-4 bg-slate-900 rounded-full overflow-hidden flex border border-amber-500/30 shadow-inner">
-          <div id="winBarBlue" class="h-full bg-gradient-to-r from-blue-700 via-blue-500 to-cyan-400 transition-all duration-500" style="width: 50%"></div>
-          <div id="winBarRed" class="h-full bg-gradient-to-r from-orange-500 via-rose-500 to-red-700 transition-all duration-500" style="width: 50%"></div>
+
+        <div class="relative flex-1 flex items-center">
+          <div class="w-full h-5 bg-slate-950 rounded-full overflow-hidden flex border border-amber-400/40 shadow-inner">
+            <div id="winBarBlue" class="h-full bg-gradient-to-r from-blue-800 via-blue-500 to-cyan-400 transition-all duration-500" style="width: 50%"></div>
+            <div id="winBarRed" class="h-full bg-gradient-to-r from-amber-500 via-rose-500 to-red-800 transition-all duration-500" style="width: 50%"></div>
+          </div>
+          <div class="hok-vs-diamond absolute left-1/2 -translate-x-1/2 w-8 h-8 rounded-md flex items-center justify-center border border-amber-100/80 pointer-events-none">
+            <span class="text-[11px] font-black text-slate-950">VS</span>
+          </div>
         </div>
-        <div class="w-24 text-right">
-          <div class="text-xs text-rose-400 font-semibold" id="redLabel">红方（AI）</div>
-          <div class="text-xl sm:text-2xl font-black text-rose-300" id="redWinPct">50.0%</div>
+
+        <div class="w-24 sm:w-28 text-right">
+          <div class="text-[11px] text-rose-300 font-bold tracking-wide" id="redLabel">红方（AI）</div>
+          <div class="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-l from-rose-300 to-red-500" id="redWinPct">50.0%</div>
         </div>
       </div>
     </section>
@@ -1312,8 +1360,8 @@
         if (h) {
           const rBadge = ROLE_BADGE_COLORS[h.primary_role] || "text-slate-300 bg-slate-800 border-slate-700";
           pickHtml += `
-            <button type="button" data-slot-side="${side}" data-slot-idx="${i}" class="anim-pick pick-slot w-full text-left flex items-center gap-2.5 p-2 rounded-xl bg-slate-950/85 border border-amber-500/25 hover:border-amber-400/70 transition ${ring}">
-              ${avatarHTML(h, "w-10 h-10")}
+            <button type="button" data-slot-side="${side}" data-slot-idx="${i}" class="anim-pick pick-slot w-full text-left flex items-center gap-2.5 p-2 rounded-xl ${side === "blue" ? "hok-banner-blue" : "hok-banner-red"} border border-amber-500/30 hover:border-amber-300/80 transition ${ring}">
+              ${avatarHTML(h, "w-11 h-11")}
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-1">
                   <span class="text-xs font-bold text-white truncate">${h.name}</span>
@@ -1393,15 +1441,15 @@
             }">
             ${recRank ? `<span class="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-extrabold shadow">推荐#${recRank}</span>` : ""}
             <div class="flex items-center gap-2">
-              ${avatarHTML(h, "w-9 h-9")}
+              ${avatarHTML(h, "w-10 h-10")}
               <div class="min-w-0 flex-1">
-                <div class="text-xs font-bold text-slate-100 truncate">${h.name}</div>
+                <div class="text-xs font-extrabold text-amber-50 truncate">${h.name}</div>
                 <div class="text-[10px] text-slate-400 truncate">${h.primary_role}</div>
               </div>
             </div>
-            <div class="flex items-center justify-between text-[10px]">
-              <span class="px-1.5 py-0.5 rounded font-semibold ${tierColor}">${h.meta?.tier || "T2"}</span>
-              <span class="text-slate-400">胜率 ${wrPct}%</span>
+            <div class="flex items-center justify-between text-[10px] pt-0.5 border-t border-slate-800/70">
+              <span class="px-1.5 py-0.2 rounded font-bold ${tierColor}">${h.meta?.tier || "T2"}</span>
+              <span class="text-amber-200/80 font-medium">${wrPct}%</span>
             </div>
           </button>
         `;
